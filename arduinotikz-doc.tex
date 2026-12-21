@@ -1,0 +1,692 @@
+\documentclass[a4paper,11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{arduinotikz}
+\usepackage{booktabs,array,enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage[colorlinks=true, linkcolor=ardTealDark, urlcolor=ardTealDark]{hyperref}
+
+\tcbuselibrary{listings}
+\lstdefinestyle{ard}{basicstyle=\ttfamily\small, columns=fullflexible,
+  keepspaces=true, breaklines=true, breakatwhitespace=true, commentstyle=\color{black!55}\itshape,
+  keywordstyle=\color{ardTealDark}\bfseries, language=[LaTeX]TeX,
+  morekeywords={arduinoUNO,arduinoMEGA,arduinoNANO,breadboard,wire,led,resistor,
+    pushbutton,potentiometer,capacitor,ecapacitor,diode,photoresistor,thermistor,
+    buzzer,rgbled,tempsensor,transistor,slideswitch,ultrasonic,pir,dht,sevenseg,
+    lcd,servo,dcmotor,relaymodule,neopixel,neopixelring,trafficlight}}
+\lstset{style=ard}
+
+% code above, result below
+\newtcblisting{example}{colback=white, colframe=ardTeal, coltitle=white,
+  fonttitle=\sffamily\bfseries\small, listing above text, breakable,
+  listing options={style=ard}, center lower}
+% code left, result right
+\newtcblisting{sideexample}{colback=white, colframe=ardTeal,
+  listing side text, righthand width=0.42\linewidth,
+  listing options={style=ard}, halign lower=center, valign lower=center}
+\newtcolorbox{note}{colback=ardTeal!6, colframe=ardTeal!60, boxrule=0.4pt,
+  fontupper=\small, left=6pt, right=6pt}
+
+\newcommand\cs[1]{\texttt{\textbackslash#1}}
+\newcommand\opt[1]{\texttt{#1}}
+\newcommand\SI[2]{#1\,#2}
+\newcommand\oarg[1]{\texttt{[}\meta{#1}\texttt{]}}
+\newcommand\marg[1]{\texttt{\{}\meta{#1}\texttt{\}}}
+\newcommand\meta[1]{\ensuremath{\langle}\textit{#1}\ensuremath{\rangle}}
+
+\newenvironment{keys}{\begin{description}[style=nextline, leftmargin=1.6em, font=\ttfamily\bfseries\small, itemsep=1pt]}{\end{description}}
+
+\title{\sffamily\bfseries The \texttt{arduinotikz} package\\[4pt]
+  \large Arduino boards, breadboards and electronic components drawn with Ti\emph{k}Z}
+\author{Version 1.6}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8, every node/.append style={transform shape}]
+  \arduinoUNO{ard}
+  \breadboard[at={(8.9,0.3)}]{bb}
+  \resistor[ohms=220]{bb-b8}{bb-b12}
+  \led[color=red]{bb-e12}{bb-e13}
+  \wire[orange][up=1.2cm]{ard-D13}{bb-a8}
+  \wire[black][up=0.7cm]{ard-GND}{bb-tn2}
+  \wire[black]{bb-a13}{bb-tn13}
+\end{tikzpicture}
+\end{center}
+
+\setcounter{tocdepth}{2}
+{\small\tableofcontents}
+\newpage
+
+%% =====================================================================
+\section{Introduction}
+
+\texttt{arduinotikz} draws realistic, top-view pictures of Arduino projects
+(``Fritzing-style'' wiring diagrams) directly in \LaTeX{} with Ti\emph{k}Z. It provides
+\begin{itemize}[itemsep=0pt]
+  \item three boards: \cs{arduinoUNO}, \cs{arduinoMEGA} and \cs{arduinoNANO};
+  \item a solderless \cs{breadboard} of any length;
+  \item about thirty components (LEDs, resistors with automatic colour bands, buttons,
+        sensors, displays, motors, NeoPixels, \dots);
+  \item a \cs{wire} command and a \texttt{wire} Ti\emph{k}Z style to connect everything.
+\end{itemize}
+
+Every pin and every breadboard hole is a named Ti\emph{k}Z coordinate, so a
+component is placed by simply naming the holes its legs go into, and a wire is
+drawn by naming its two ends.
+
+\subsection{Loading the package}
+Copy \texttt{arduinotikz.sty} next to your document (or into your local
+\texttt{texmf} tree) and load it in the preamble:
+\begin{lstlisting}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}      % recommended: scalable fonts for the tiny labels
+\usepackage{arduinotikz}  % loads tikz, xparse and the calc library
+\end{lstlisting}
+All drawing commands must be used inside a \texttt{tikzpicture} environment.
+The package works with pdf\LaTeX, Lua\LaTeX{} and Xe\LaTeX.
+
+\subsection{Units and conventions}
+\begin{itemize}
+  \item All drawings are at \textbf{real scale}. Pins and breadboard holes use the
+        standard pitch of \SI{0.1}{inch} = 2.54\,mm, so an Arduino header pin and a
+        breadboard hole can be connected exactly.
+  \item Positions given with \opt{at=} are ordinary Ti\emph{k}Z coordinates
+        (centimetres by default).
+  \item Lengths given in component options such as \opt{lift} or \opt{spacing} are
+        in \textbf{inches}: \opt{lift=0.1} moves a body by one hole pitch.
+  \item The whole picture can be scaled as usual; add \texttt{transform shape} so that
+        the printed labels follow:
+\begin{lstlisting}
+\begin{tikzpicture}[scale=0.8, every node/.append style={transform shape}]
+\end{lstlisting}
+\end{itemize}
+
+%% =====================================================================
+\section{Boards}
+
+\subsection{Common board options}
+The four ``board'' commands (\cs{arduinoUNO}, \cs{arduinoMEGA}, \cs{arduinoNANO}
+and \cs{breadboard}) share the syntax
+\begin{center}
+\cs{arduinoUNO}\oarg{options}\marg{name}
+\end{center}
+where \meta{name} is used as a prefix for all pin coordinates (\texttt{\meta{name}-D13},
+\dots) and \meta{name} alone is the centre of the board.
+
+\begin{keys}
+  \item[at=\{(x,y)\}] Position of the \emph{centre} of the board. Default \opt{(0,0)}.
+        Note the braces, needed because of the comma.
+  \item[rotate=\meta{angle}] Rotation in degrees around the centre. Default \opt{0}.
+        Labels and every pin coordinate follow the rotation.
+  \item[scale=\meta{factor}] Scales the board only. Default \opt{1}.
+  \item[labels=true|false] Show or hide the printed pin names. Default \opt{true}.
+  \item[board color=\meta{colour}] Colour of the PCB (Arduino boards only).
+  \item[align=\{\meta{pin}\}\{\meta{coordinate}\}] Moves the board so that the given
+        pin lands exactly on the given coordinate (e.g.\ a breadboard hole). Rotation is
+        taken into account. When used, \opt{at} is ignored.
+\end{keys}
+
+\begin{sideexample}
+\begin{tikzpicture}[scale=0.45]
+  \arduinoUNO[rotate=30, labels=false,
+     board color=red!60!black]{u}
+\end{tikzpicture}
+\end{sideexample}
+
+\subsection{\cs{arduinoUNO}}
+Arduino Uno R3, 68.6\,mm $\times$ 53.3\,mm. The old name \cs{arduinouno} is still accepted.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.9, every node/.append style={transform shape}]
+  \arduinoUNO{ard}
+\end{tikzpicture}
+\end{center}
+
+\noindent\begin{tabular}{@{}>{\ttfamily}l>{\raggedright\arraybackslash}p{9.2cm}@{}}
+\toprule
+\normalfont Pin coordinate & Pin\\
+\midrule
+ard-D0 \dots\ ard-D13 & digital pins 0--13 (\texttt{ard-13} is an alias of \texttt{ard-D13})\\
+ard-A0 \dots\ ard-A5 & analog inputs\\
+ard-GND & GND of the top header (next to AREF)\\
+ard-GND1, ard-GND2 & the two GND pins of the power header\\
+ard-5V, ard-3V3, ard-VIN & power pins\\
+ard-AREF, ard-SDA, ard-SCL & top-left pins\\
+ard-RESET, ard-IOREF, ard-NC & power header\\
+\bottomrule
+\end{tabular}
+
+\subsection{\cs{arduinoMEGA}}
+Arduino Mega 2560, 101.6\,mm $\times$ 53.3\,mm. Same options as the Uno.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.8, every node/.append style={transform shape}]
+  \arduinoMEGA{mega}
+\end{tikzpicture}
+\end{center}
+
+\noindent\begin{tabular}{@{}>{\ttfamily\raggedright}p{6.2cm}>{\raggedright\arraybackslash}p{9.6cm}@{}}
+\toprule
+\normalfont Pin coordinate & Pin\\
+\midrule
+mega-D0 \dots\ mega-D21 & top headers (D14--D21 = TX3, RX3, TX2, RX2, TX1, RX1, SDA, SCL)\\
+mega-D22 \dots\ mega-D53 & right double header (even numbers on the inner column)\\
+mega-5VA, mega-5VB & the two 5\,V pins at the top of the double header\\
+mega-GNDA, mega-GNDB & the two GND pins at the bottom of the double header\\
+mega-A0 \dots\ mega-A15 & analog inputs\\
+mega-GND, mega-GND1, mega-GND2 & GND (top header, power header)\\
+mega-5V, mega-3V3, mega-VIN, mega-AREF, mega-SDA, mega-SCL, mega-RESET, mega-IOREF & as on the Uno\\
+\bottomrule
+\end{tabular}
+
+\subsection{\cs{arduinoNANO}}
+Arduino Nano, 43\,mm $\times$ 18\,mm. Its two rows of pins are 0.6\,inch apart, so it
+can straddle the central channel of a breadboard (rows \texttt{d} and \texttt{h}).
+
+\begin{center}
+\begin{tikzpicture}[scale=1.6, every node/.append style={transform shape}]
+  \arduinoNANO{nano}
+\end{tikzpicture}
+\end{center}
+
+\noindent\begin{tabular}{@{}>{\ttfamily}l>{\raggedright\arraybackslash}p{9.2cm}@{}}
+\toprule
+\normalfont Pin coordinate & Pin\\
+\midrule
+nano-D0 \dots\ nano-D13 & digital pins (\texttt{nano-RX0} = D0, \texttt{nano-TX1} = D1)\\
+nano-A0 \dots\ nano-A7 & analog inputs\\
+nano-GND, nano-RST & top row\\
+nano-GND2, nano-RST2 & bottom row\\
+nano-5V, nano-3V3 & bottom row\\
+nano-VIN, nano-AREF & bottom row\\
+\bottomrule
+\end{tabular}
+
+\medskip
+Top row, left to right: D12 D11 D10 D9 D8 D7 D6 D5 D4 D3 D2 GND RST RX0 TX1.\\
+Bottom row: D13 3V3 REF A0 A1 A2 A3 A4 A5 A6 A7 5V RST GND VIN.
+
+\subsection{\cs{breadboard}}
+A half-size breadboard by default (30 columns), or any length with \opt{columns}.
+
+\begin{keys}
+  \item[columns=\meta{n}] Number of columns. Default \opt{30}; use \opt{63} for a full-size board.
+  \item[at, rotate, scale, labels, align] As for the boards.
+\end{keys}
+
+\begin{center}
+\begin{tikzpicture}
+  \breadboard[columns=30]{bb}
+  \foreach \h in {bb-a1,bb-j30,bb-tn1,bb-tp1,bb-bn1,bb-bp1,bb-e15,bb-f15}
+    {\fill[red, opacity=0.6] (\h) circle (1mm);}
+  \node[red, font=\scriptsize\ttfamily, anchor=east] at ($(bb-tn1)+(-0.5,0)$) {bb-tn1};
+  \node[red, font=\scriptsize\ttfamily, anchor=east] at ($(bb-tp1)+(-0.5,0)$) {bb-tp1};
+  \node[red, font=\scriptsize\ttfamily, anchor=east] at ($(bb-a1)+(-0.5,0)$) {bb-a1};
+  \node[red, font=\scriptsize\ttfamily, anchor=west] at ($(bb-j30)+(0.5,0)$) {bb-j30};
+  \node[red, font=\scriptsize\ttfamily, anchor=east] at ($(bb-bn1)+(-0.5,0)$) {bb-bn1};
+  \node[red, font=\scriptsize\ttfamily, anchor=east] at ($(bb-bp1)+(-0.5,0)$) {bb-bp1};
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}
+  \item Main holes: \texttt{\meta{name}-\meta{row}\meta{column}} with rows \texttt{a}--\texttt{j}
+        and columns \texttt{1}--\meta{n}, e.g.\ \texttt{bb-e15}. Holes \texttt{a}--\texttt{e} of a
+        column are connected together, as are \texttt{f}--\texttt{j}.
+  \item Power rails: \texttt{tn} / \texttt{tp} (top, $-$ / $+$) and \texttt{bn} / \texttt{bp}
+        (bottom, $-$ / $+$), followed by a column number, e.g.\ \texttt{bb-tp7}.
+        As on a real board, rails have no hole at columns that are multiples of 6
+        (the coordinate exists but no hole is drawn there).
+\end{itemize}
+
+%% =====================================================================
+\section{Wires}
+
+\subsection{\cs{wire}}
+\begin{center}
+\cs{wire}\oarg{colour}\oarg{route}\marg{from}\marg{to}
+\end{center}
+draws a jumper wire with a darker outline and a small plug at each end. Both ends
+are coordinates (pin names, breadboard holes, or explicit points such as \texttt{3,2}).
+\begin{keys}
+  \item[\meta{colour}] Any \texttt{xcolor} expression (\opt{red}, \opt{green!60!black}, \dots). Default \opt{blue}.
+  \item[\meta{route}] Optional Ti\emph{k}Z options describing the path:
+  \begin{description}[font=\ttfamily, itemsep=0pt, leftmargin=7em, labelwidth=6.5em]
+    \item[(empty)] straight line;
+    \item[hv] horizontal then vertical;
+    \item[vh] vertical then horizontal;
+    \item[up=\meta{len}] go up by \meta{len}, then horizontally, then down to the target (default 1\,cm);
+    \item[down=\meta{len}] the same, going down first;
+    \item[bend left=\meta{a}] any Ti\emph{k}Z \texttt{to} option works (\texttt{bend right}, \texttt{out}/\texttt{in}, \dots).
+  \end{description}
+\end{keys}
+
+\begin{sideexample}
+\begin{tikzpicture}
+  \coordinate (A) at (0,0);
+  \coordinate (B) at (3,1.5);
+  \wire[red]{A}{B}
+  \wire[blue][hv]{0,-1}{3,0.5}
+  \wire[teal][up=0.6cm]{0,2}{3,2}
+  \wire[orange][bend left=40]{0,-2}{3,-2}
+\end{tikzpicture}
+\end{sideexample}
+
+\subsection{The \texttt{wire} style}
+For arbitrary routes use the Ti\emph{k}Z style \texttt{wire=\meta{colour}} on a \cs{path}.
+The keys \texttt{wire color} and \texttt{wire width} (default 0.6\,mm) are also available.
+
+\begin{sideexample}
+\begin{tikzpicture}
+  \path[wire=violet] (0,0) -- ++(0,1)
+     -| (2,-0.5) -- (3,-0.5);
+  \path[wire=black, wire width=1mm]
+     (0,-1) .. controls (1,0) and (2,-2) .. (3,-1);
+\end{tikzpicture}
+\end{sideexample}
+
+%% =====================================================================
+\section{Components}
+
+\subsection{General principles}
+All components use the same syntax:
+\begin{center}
+\cs{component}\oarg{options}\marg{first pin}\marg{last pin}
+\end{center}
+The two arguments are the positions of the first and the last leg (usually breadboard
+holes, but any coordinate works). The component is oriented along the line from the
+first to the last leg, and intermediate legs are spread evenly between them. Rotating
+the breadboard therefore rotates the components with it.
+
+\paragraph{Options available for every component}
+\begin{keys}
+  \item[name=\meta{id}] Every leg becomes a coordinate \texttt{\meta{id}-\meta{leg}} (leg names
+        are given below for each component) and \meta{id} alone is the centre of the body.
+        Use it to connect wires to the legs of a module.
+  \item[label=\meta{text}] Writes a label (R1, C2, \dots) next to the component.
+  \item[lift=\meta{inches}] Moves the body sideways relative to the legs (bent legs).
+  \item[color=\meta{colour}] Main colour of the body.
+  \item[flip] Puts the body on the other side of the line of legs (not available for
+        \cs{led}, \cs{resistor} and \cs{potentiometer}; the button uses its own \opt{flip}).
+\end{keys}
+
+\begin{note}
+The ``left'' side of the line from the first to the last leg is the default side of the
+body. For a module plugged with its legs from left to right, the body is therefore above
+the legs; use \opt{flip} to put it below.
+\end{note}
+
+%% ---------------------------------------------------------------------
+\subsection{Basic components}
+
+\subsubsection*{\cs{led}\oarg{options}\marg{anode}\marg{cathode}}
+A 5\,mm LED. The flat side of the rim is on the cathode side. Legs: \texttt{A}, \texttt{K}.
+\begin{keys}
+  \item[color=\meta{colour}] Default \opt{red}.
+\end{keys}
+
+\subsubsection*{\cs{resistor}\oarg{options}\marg{pin 1}\marg{pin 2}}
+A resistor whose four colour bands are \textbf{computed from its value}. Legs: \texttt{1}, \texttt{2}.
+\begin{keys}
+  \item[ohms=\meta{value}] Resistance in ohms, as a number (\opt{220}, \opt{4700}) or in
+        scientific notation (\opt{4.7e3}, \opt{1e6}). Default \opt{220}. Values are rounded
+        to two significant digits; the range is 0.1\,$\Omega$ to a few G$\Omega$.
+  \item[tolerance=\meta{band}] Last band: \opt{gold} (5\,\%, default), \opt{silver} (10\,\%),
+        \opt{1} (brown, 1\,\%), \opt{2} (red, 2\,\%).
+\end{keys}
+
+\subsubsection*{\cs{pushbutton}\oarg{options}\marg{pin 1}\marg{pin 2}}
+A 6\,mm tactile switch with four legs. \meta{pin 1} and \meta{pin 2} are two legs that
+are always connected, e.g.\ \texttt{e10} and \texttt{f10} across the channel; the other
+two legs are two columns further. Legs: \texttt{1}, \texttt{2} and \texttt{3}, \texttt{4}
+(the switched side).
+\begin{keys}
+  \item[color=\meta{colour}] Colour of the cap. Default \opt{black!75}.
+  \item[flip] Puts the button on the other side (columns $-2$).
+\end{keys}
+
+\subsubsection*{\cs{potentiometer}\oarg{options}\marg{pin 1}\marg{pin 3}}
+A trimmer potentiometer; the wiper is in the middle. Legs: \texttt{1}, \texttt{W}, \texttt{3}.
+\begin{keys}
+  \item[angle=\meta{degrees}] Orientation of the slot of the knob. Default \opt{30}.
+  \item[lift] Default \opt{0.17}.
+\end{keys}
+
+\begin{example}
+\begin{tikzpicture}
+  \breadboard[columns=24]{bb}
+  \led[color=green, label=D1]{bb-a3}{bb-a4}
+  \led[color=yellow]{bb-a6}{bb-a7}
+  \resistor[ohms=220, label=R1]{bb-c3}{bb-c7}
+  \resistor[ohms=4.7e3]{bb-c9}{bb-c13}
+  \resistor[ohms=1e6, tolerance=silver]{bb-c15}{bb-c19}
+  \pushbutton[color=red]{bb-e4}{bb-f4}
+  \pushbutton[color=blue, flip]{bb-e12}{bb-f12}
+  \potentiometer[angle=70, label=P1]{bb-h17}{bb-h19}
+\end{tikzpicture}
+\end{example}
+
+%% ---------------------------------------------------------------------
+\subsection{Passive two-leg components}
+
+\begin{center}
+\begin{tabular}{@{}>{\ttfamily}l l l >{\raggedright\arraybackslash}p{5.2cm}@{}}
+\toprule
+\normalfont Command & Component & Legs & Specific options\\
+\midrule
+\textbackslash capacitor & ceramic capacitor & \texttt{1}, \texttt{2} & \opt{text=104} (printed code), \opt{color}\\
+\textbackslash ecapacitor & electrolytic capacitor & \texttt{+}, \texttt{-} & \opt{size=0.1} (radius in inches)\\
+\textbackslash diode & diode (1N4007 style) & \texttt{A}, \texttt{K} & \opt{band=} colour of the cathode ring, \opt{color}\\
+\textbackslash photoresistor & light-dependent resistor & \texttt{1}, \texttt{2} & \\
+\textbackslash thermistor & NTC thermistor & \texttt{1}, \texttt{2} & \opt{color}\\
+\textbackslash buzzer & piezo buzzer (12\,mm) & \texttt{+}, \texttt{-} & \opt{color}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{example}
+\begin{tikzpicture}
+  \breadboard[columns=30]{bb}
+  \capacitor[label=C1]{bb-a2}{bb-a4}
+  \capacitor[text=22, color=blue!60]{bb-a6}{bb-a8}
+  \ecapacitor[label=C2]{bb-b11}{bb-b12}
+  \ecapacitor[size=0.15, color=black!80]{bb-h3}{bb-h4}
+  \diode[label=D1]{bb-a14}{bb-a18}
+  \diode[color=orange!60, band=black]{bb-h7}{bb-h11}
+  \photoresistor[label=LDR]{bb-a20}{bb-a22}
+  \thermistor[label=NTC]{bb-a24}{bb-a26}
+  \buzzer[label=BZ]{bb-h20}{bb-h23}
+\end{tikzpicture}
+\end{example}
+
+%% ---------------------------------------------------------------------
+\subsection{Inputs and sensors}
+
+\begin{center}
+\begin{tabular}{@{}>{\ttfamily}l l >{\raggedright}p{3.4cm} >{\raggedright\arraybackslash}p{4.6cm}@{}}
+\toprule
+\normalfont Command & Component & Legs (in order) & Specific options\\
+\midrule
+\textbackslash rgbled & RGB LED, 4 legs & \texttt{R}, \texttt{COM}, \texttt{G}, \texttt{B} (+ alias \texttt{GND} or \texttt{VCC}) & \opt{common=cathode|anode}, \opt{color}\\
+\textbackslash tempsensor & TMP36 / LM35 (TO-92) & \texttt{VS}, \texttt{VOUT}, \texttt{GND} & \opt{type=TMP36} (printed text)\\
+\textbackslash transistor & transistor (TO-92) & \texttt{C}, \texttt{B}, \texttt{E} & \opt{type=BC547}, \opt{pins=\{C,B,E\}}\\
+\textbackslash slideswitch & slide switch & \texttt{A}, \texttt{COM}, \texttt{B} & \opt{state=left|right}\\
+\textbackslash ultrasonic & HC-SR04 sensor & \texttt{VCC}, \texttt{TRIG}, \texttt{ECHO}, \texttt{GND} & \opt{color}\\
+\textbackslash pir & PIR motion sensor HC-SR501 & \texttt{VCC}, \texttt{OUT}, \texttt{GND} & \opt{color}\\
+\textbackslash dht & DHT11 / DHT22 & \texttt{VCC}, \texttt{DATA}, \texttt{NC}, \texttt{GND} & \opt{type=DHT11|DHT22}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent For a transistor with another pin order (e.g.\ 2N2222 in TO-92: E, B, C),
+use \opt{pins=\{E,B,C\}} together with \opt{type=2N2222}.
+
+\begin{example}
+\begin{tikzpicture}
+  \breadboard[columns=30]{bb}
+  \rgbled[label=RGB]{bb-h2}{bb-h5}
+  \tempsensor[label=U1]{bb-h8}{bb-h10}
+  \transistor[type=2N2222, pins={E,B,C}, label=Q1]{bb-h12}{bb-h14}
+  \slideswitch[state=right, label=SW1]{bb-h16}{bb-h18}
+  \dht[label=DHT11]{bb-a21}{bb-a24}
+  \ultrasonic[name=us]{bb-c3}{bb-c6}
+  \wire[red][up=0.5cm]{us-VCC}{bb-tp2}
+\end{tikzpicture}
+\end{example}
+
+\begin{sideexample}
+\begin{tikzpicture}[scale=0.8]
+  \pir[label=PIR]{0,0}{0.508,0}
+  \dht[type=DHT22, label=DHT22]
+      {3,0}{3.762,0}
+\end{tikzpicture}
+\end{sideexample}
+
+%% ---------------------------------------------------------------------
+\subsection{Outputs and displays}
+
+\subsubsection*{\cs{sevenseg}\oarg{options}\marg{pin 1}\marg{pin 5}}
+A 0.56\,inch single-digit seven-segment display. Pins 1--5 are on the given line, pins
+6--10 are 0.6\,inch away on the body side (e.g.\ pins 1--5 in row \texttt{h}, pins 6--10
+fall in row \texttt{d}). Pinout (common cathode 5161AS):
+1\,=\,E, 2\,=\,D, 3\,=\,COM, 4\,=\,C, 5\,=\,DP, 6\,=\,B, 7\,=\,A, 8\,=\,COM2, 9\,=\,F, 10\,=\,G.
+Legs are named both by number (\texttt{1}--\texttt{10}) and by function
+(\texttt{A}--\texttt{G}, \texttt{DP}, \texttt{COM}, \texttt{COM2}).
+\begin{keys}
+  \item[digit=0..9] Lights the segments of a digit.
+  \item[segments=\meta{letters}] Lights any set of segments, e.g.\ \opt{segments=abgedp}
+        (\texttt{p} is the decimal point).
+  \item[color=\meta{colour}] Colour of lit segments. Default \opt{red}.
+\end{keys}
+
+\subsubsection*{\cs{lcd}\oarg{options}\marg{pin 1}\marg{pin 16}}
+A 16$\times$2 character LCD (HD44780) with its 16-pin header. The module hangs on the
+right-hand side of the line of pins (use \opt{flip} for the other side).
+Legs: \texttt{1}--\texttt{16} and \texttt{VSS}, \texttt{VDD}, \texttt{V0}, \texttt{RS},
+\texttt{RW}, \texttt{E}, \texttt{D0}--\texttt{D7}, \texttt{A}, \texttt{K}.
+\begin{keys}
+  \item[line1=\meta{text}, line2=\meta{text}] Text of the two lines (16 characters max.).
+        Put the text in braces if it contains a comma.
+  \item[backlight=blue|green] Blue screen with white text (default) or green screen with dark text.
+\end{keys}
+
+\begin{example}
+\begin{tikzpicture}
+  \sevenseg[digit=3]{0,0}{1.016,0}
+  \sevenseg[segments=abgedp, color=green!80!black]{2,0}{3.016,0}
+  \lcd[line1={Temp: 21.5 C}, line2={Humidity: 48}]{4.5,1.5}{8.31,1.5}
+\end{tikzpicture}
+\end{example}
+
+\subsubsection*{\cs{servo}\oarg{options}\marg{GND}\marg{SIG}}
+An SG90 micro servo. The two arguments are the ends of its 3-pin connector; the cable
+leads to the servo body. Legs: \texttt{GND} (brown), \texttt{VCC} (red), \texttt{SIG} (orange).
+\begin{keys}
+  \item[angle=\meta{degrees}] Angle of the horn. Default \opt{30}.
+  \item[lift=\meta{inches}] Length of the cable. Default \opt{0.8}.
+\end{keys}
+
+\subsubsection*{\cs{dcmotor}\oarg{options}\marg{pin 1}\marg{pin 2}}
+A small DC motor (type 130) with a red and a black wire. Legs \texttt{1}, \texttt{2};
+\opt{lift} (default \opt{0.7}) is the length of the wires.
+
+\subsubsection*{\cs{relaymodule}\oarg{options}\marg{VCC}\marg{IN}}
+A one-channel 5\,V relay module. Header legs: \texttt{VCC}, \texttt{GND}, \texttt{IN}.
+The screw terminals are also coordinates: \texttt{NC}, \texttt{COM}, \texttt{NO}.
+
+\subsubsection*{\cs{trafficlight}\oarg{options}\marg{pin 1}\marg{pin 4}}
+A traffic-light LED module (black T-shaped PCB, three 10\,mm LEDs).
+Legs: \texttt{G}, \texttt{Y}, \texttt{R}, \texttt{GND}.
+\begin{keys}
+  \item[lit=\{\meta{list}\}] LEDs that are on, e.g.\ \opt{lit=R} or \opt{lit=\{G,Y\}}.
+  \item[pins=\{\meta{list}\}] Pin order of your module. Default \opt{\{G,Y,R,GND\}}.
+\end{keys}
+
+\begin{example}
+\begin{tikzpicture}
+  \servo[angle=60, label=SG90]{0,0}{0.508,0}
+  \dcmotor[label=Motor]{4,0}{4.762,0}
+  \relaymodule[name=rel, label=Relay]{7,-1}{7.508,-1}
+  \trafficlight[lit=R]{10,-1}{10.762,-1}
+  \trafficlight[lit={G,Y}]{12.4,-1}{13.162,-1}
+\end{tikzpicture}
+\end{example}
+
+\subsubsection*{\cs{neopixel}\oarg{options}\marg{5V}\marg{GND} and \cs{neopixelring}\oarg{options}\marg{5V}\marg{GND}}
+A strip or a ring of WS2812 (NeoPixel) LEDs. The arguments are the ends of the
+3-wire input: \texttt{5V}, \texttt{DIN}, \texttt{GND}.
+\begin{keys}
+  \item[count=\meta{n}] Number of LEDs. Default \opt{8} (strip) or \opt{12} (ring).
+  \item[colors=\{\meta{list}\}] Colour of each LED in order; \opt{off} leaves one unlit.
+        LEDs beyond the list are off.
+  \item[spacing=\meta{inches}] Distance between LEDs on a strip. Default \opt{0.4}.
+  \item[lift] Length of the wires. Default \opt{0.6} (strip), \opt{0.5} (ring).
+\end{keys}
+
+\begin{example}
+\begin{tikzpicture}
+  \neopixel[count=6, colors={red,orange,yellow,off,blue,violet}]{0,0}{0.508,0}
+  \neopixelring[count=16, colors={red,red,red,off,green,green,green,off,blue,blue,blue}]
+     {9,0}{9.508,0}
+\end{tikzpicture}
+\end{example}
+
+%% =====================================================================
+\section{Complete examples}
+
+\subsection{Arduino Uno: blinking LED}
+\begin{example}
+\begin{tikzpicture}[scale=0.85, every node/.append style={transform shape}]
+  \arduinoUNO{ard}
+  \breadboard[at={(8.9,0.3)}]{bb}
+  \resistor[ohms=220]{bb-b8}{bb-b12}
+  \led[color=red]{bb-e12}{bb-e13}
+  \wire[orange][up=1.2cm]{ard-D13}{bb-a8}   % D13 -> resistor
+  \wire[black][up=0.7cm]{ard-GND}{bb-tn2}   % GND -> blue rail
+  \wire[black]{bb-a13}{bb-tn13}             % cathode -> rail
+\end{tikzpicture}
+\end{example}
+
+\subsection{Arduino Uno rotated: button, potentiometer and LED}
+\begin{example}
+\begin{tikzpicture}[scale=0.85, every node/.append style={transform shape}]
+  \arduinoUNO[rotate=-90]{ard}
+  \breadboard[at={(7.6,0)}, rotate=90]{bb}
+  % power rails
+  \path[wire=red]   (ard-5V)   -- ++(-0.5,0) |- ($(bb-tp1)+(0,-0.9)$) -- (bb-tp1);
+  \path[wire=black] (ard-GND1) -- ++(-0.9,0) |- ($(bb-tn1)+(0,-1.3)$) -- (bb-tn1);
+  \wire[black][down=0.5cm]{bb-tn2}{bb-bn2}
+  % push button on D2 with 10k pull-down
+  \pushbutton[color=red]{bb-e9}{bb-f9}
+  \wire[red]{bb-a9}{bb-tp9}
+  \resistor[ohms=10000]{bb-c11}{bb-tn11}
+  \wire[green!60!black][hv]{ard-D2}{bb-a11}
+  % LED on ~9
+  \led[color=green]{bb-h20}{bb-h21}
+  \resistor[ohms=330]{bb-j21}{bb-bn21}
+  \wire[blue][hv]{ard-D9}{bb-f20}
+  % potentiometer on A0
+  \wire[red]{bb-b25}{bb-tp25}
+  \wire[black]{bb-b27}{bb-tn27}
+  \potentiometer[angle=60, lift=-0.17]{bb-a25}{bb-a27}
+  \path[wire=yellow!85!orange] (ard-A0) -- ++(-0.3,0) |- ($(bb-c26)+(0,1.9)$) -- (bb-c26);
+\end{tikzpicture}
+\end{example}
+
+\subsection{Arduino Uno: ultrasonic radar with a servo}
+\begin{example}
+\begin{tikzpicture}[scale=0.85, every node/.append style={transform shape}]
+  \arduinoUNO{ard}
+  \breadboard[at={(8.9,0.3)}]{bb}
+  \ultrasonic[name=us, flip]{bb-j8}{bb-j11}
+  \servo[name=sv, angle=-20, lift=1.0]{bb-a24}{bb-a26}
+  \path[wire=red] (ard-5V) -- ++(0,-0.6) -| ($(bb-tp1)+(-0.8,0)$) -- (bb-tp1);
+  \wire[black][up=1.3cm]{ard-GND}{bb-tn14}
+  \wire[red]{bb-f8}{bb-tp8}                        % HC-SR04 VCC
+  \wire[black]{bb-f11}{bb-tn11}                    % HC-SR04 GND
+  \wire[green!60!black][up=0.7cm]{ard-D9}{bb-g9}   % TRIG
+  \wire[blue][up=1.0cm]{ard-D10}{bb-g10}           % ECHO
+  \wire[black]{bb-b24}{bb-tn23}                    % servo GND
+  \wire[red]{bb-b25}{bb-tp25}                      % servo VCC
+  \wire[orange][up=0.4cm]{ard-D6}{bb-c26}          % servo signal
+\end{tikzpicture}
+\end{example}
+
+\subsection{Arduino Mega: traffic light}
+\begin{example}
+\begin{tikzpicture}[scale=0.85, every node/.append style={transform shape}]
+  \arduinoMEGA{mega}
+  \breadboard[at={(0.6,-6.6)}]{bb}
+  \trafficlight[name=feu, lit=G, flip]{bb-j20}{bb-j23}
+  \wire[green!60!black][down=0.9cm]{mega-A13}{bb-f20}
+  \wire[yellow!80!orange][down=1.3cm]{mega-A14}{bb-f21}
+  \wire[red][down=1.7cm]{mega-A15}{bb-f22}
+  \wire[black][down=2.1cm]{mega-GND2}{bb-f23}
+\end{tikzpicture}
+\end{example}
+
+\subsection{Arduino Mega: LCD display}
+\begin{example}
+\begin{tikzpicture}[scale=0.8, every node/.append style={transform shape}]
+  \arduinoMEGA{mega}
+  \lcd[name=lcd, line1={Arduino Mega}, line2={LCD 16x2 demo}]{-1.0,-4.0}{2.81,-4.0}
+  \potentiometer[name=pot, lift=-0.17]{-4.3,-3.3}{-3.792,-3.3}
+  \wire[black]{mega-GND1}{lcd-VSS}
+  \wire[red][down=1.1cm]{mega-5V}{lcd-VDD}
+  \wire[yellow!80!orange][hv]{pot-W}{lcd-V0}
+  \wire[black][up=0.35cm]{lcd-RW}{lcd-VSS}
+  \foreach \src/\dst/\col [count=\i] in {A8/RS/blue, A9/E/green!60!black,
+      A10/D4/violet, A11/D5/orange, A12/D6/cyan!70!black, A13/D7/brown}
+    {\pgfmathsetmacro\dd{0.15+0.15*\i}\wire[\col][down=\dd cm]{mega-\src}{lcd-\dst}}
+\end{tikzpicture}
+\end{example}
+
+\subsection{Arduino Nano on a breadboard}
+\begin{example}
+\begin{tikzpicture}
+  \breadboard[columns=30]{bb}
+  \arduinoNANO[align={D12}{bb-d3}]{nano}  % D12 on hole d3, D13 on h3
+  \resistor[ohms=220]{bb-c13}{bb-c18}     % D2 is in column 13
+  \led[color=blue]{bb-a18}{bb-a19}
+  \wire[black]{bb-c19}{bb-tn19}
+  \wire[black]{bb-a14}{bb-tn14}           % GND of the Nano
+  \wire[red]{bb-j14}{bb-bp14}             % 5V of the Nano -> bottom + rail
+  \dht[name=dht]{bb-a24}{bb-a27}
+  \wire[red]{bb-b24}{bb-tp24}
+  \wire[black]{bb-b27}{bb-tn27}
+\end{tikzpicture}
+\end{example}
+
+\begin{note}
+\texttt{align=\{D12\}\{bb-d3\}} places the Nano so that its pin D12 is exactly on hole
+\texttt{d3}. Since the rows of the Nano are 0.6\,inch apart, the bottom row lands on row
+\texttt{h}. The same option works with rotated boards and with the Uno and the Mega.
+\end{note}
+
+%% =====================================================================
+\section{Summary of commands}
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\ttfamily}l >{\raggedright\arraybackslash}p{9.5cm}@{}}
+\toprule
+\normalfont Command & Arguments and main options\\
+\midrule
+\textbackslash arduinoUNO & \oarg{opts}\marg{name}; \opt{at}, \opt{rotate}, \opt{scale}, \opt{labels}, \opt{board color}, \opt{align}\\
+\textbackslash arduinoMEGA & same as \cs{arduinoUNO}\\
+\textbackslash arduinoNANO & same as \cs{arduinoUNO}\\
+\textbackslash breadboard & \oarg{opts}\marg{name}; \opt{columns} + board options\\
+\textbackslash wire & \oarg{colour}\oarg{route}\marg{from}\marg{to}; routes \opt{hv}, \opt{vh}, \opt{up=}, \opt{down=}, \opt{bend left=}\dots\\
+\midrule
+\textbackslash led & \marg{anode}\marg{cathode}; \opt{color}\\
+\textbackslash resistor & \opt{ohms}, \opt{tolerance}\\
+\textbackslash pushbutton & \opt{color}, \opt{flip}\\
+\textbackslash potentiometer & \opt{angle}, \opt{lift}\\
+\textbackslash capacitor & \opt{text}, \opt{color}\\
+\textbackslash ecapacitor & \opt{size}, \opt{color}\\
+\textbackslash diode & \opt{band}, \opt{color}\\
+\textbackslash photoresistor, \textbackslash thermistor, \textbackslash buzzer & \opt{color}\\
+\textbackslash rgbled & \opt{common}, \opt{color}\\
+\textbackslash tempsensor & \opt{type}\\
+\textbackslash transistor & \opt{type}, \opt{pins}\\
+\textbackslash slideswitch & \opt{state}\\
+\textbackslash ultrasonic, \textbackslash pir & \opt{color}\\
+\textbackslash dht & \opt{type}\\
+\textbackslash sevenseg & \opt{digit}, \opt{segments}, \opt{color}\\
+\textbackslash lcd & \opt{line1}, \opt{line2}, \opt{backlight}\\
+\textbackslash servo & \opt{angle}, \opt{lift}\\
+\textbackslash dcmotor & \opt{lift}\\
+\textbackslash relaymodule & \opt{color}\\
+\textbackslash neopixel & \opt{count}, \opt{colors}, \opt{spacing}, \opt{lift}\\
+\textbackslash neopixelring & \opt{count}, \opt{colors}, \opt{lift}\\
+\textbackslash trafficlight & \opt{lit}, \opt{pins}\\
+\midrule
+\multicolumn{2}{@{}l}{\normalfont All components also accept \opt{name}, \opt{label}, \opt{lift} and \opt{color}.}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

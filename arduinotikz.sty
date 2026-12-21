@@ -1,0 +1,1074 @@
+%% arduinotikz.sty
+%% Dessin de montages Arduino / breadboard avec TikZ
+%% Toutes les cotes sont a l'echelle reelle (pas de 2,54 mm = 0,1 pouce),
+%% de sorte que les broches de l'Arduino et les trous de la breadboard
+%% sont parfaitement alignables.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{arduinotikz}[2026/12/20 v1.6 Arduino, breadboard et composants avec TikZ]
+
+\RequirePackage{tikz}
+\RequirePackage{xparse}
+\@ifundefined{fpeval}{\RequirePackage{xfp}}{}
+\usetikzlibrary{calc}
+
+%% ------------------------------------------------------------------
+%% Couleurs
+%% ------------------------------------------------------------------
+\definecolor{ardTeal}{HTML}{00878F}
+\definecolor{ardTealDark}{HTML}{005A5E}
+\definecolor{ardHeader}{HTML}{262626}
+\definecolor{ardHole}{HTML}{0A0A0A}
+\definecolor{ardMetal}{HTML}{C3C8CC}
+\definecolor{ardChip}{HTML}{1E1E1E}
+\definecolor{bbBody}{HTML}{ECECE8}
+\definecolor{bbChannel}{HTML}{D2D2CE}
+\definecolor{bbHole}{HTML}{3C3C3C}
+\definecolor{bbRed}{HTML}{E0403A}
+\definecolor{bbBlue}{HTML}{3A6FD8}
+\definecolor{resBody}{HTML}{E3C48F}
+% code couleur des resistances
+\colorlet{ardrb0}{black}
+\definecolor{ardrb1}{HTML}{8B4513}
+\colorlet{ardrb2}{red}
+\definecolor{ardrb3}{HTML}{FF8C00}
+\colorlet{ardrb4}{yellow}
+\definecolor{ardrb5}{HTML}{1E9E3A}
+\colorlet{ardrb6}{blue}
+\definecolor{ardrb7}{HTML}{8A2BE2}
+\colorlet{ardrb8}{gray}
+\colorlet{ardrb9}{white}
+\definecolor{ardrbm1}{HTML}{CFA640}% or
+\definecolor{ardrbm2}{HTML}{B8B8B8}% argent
+\colorlet{ardrbgold}{ardrbm1}
+\colorlet{ardrbsilver}{ardrbm2}
+
+%% ------------------------------------------------------------------
+%% Options communes (cartes)
+%% ------------------------------------------------------------------
+\newif\ifard@labels
+\pgfkeys{
+  /arduino/.is family, /arduino,
+  at/.store in=\ard@at,
+  rotate/.store in=\ard@rot,
+  scale/.store in=\ard@scale,
+  labels/.is if=ard@labels,
+  board color/.store in=\ard@boardcolor,
+  columns/.store in=\bb@cols,
+  align/.code 2 args={\def\ard@alpin{#1}\def\ard@alat{#2}},
+}
+%% Placement generique d'une carte : #1 = macro de dessin, #2 = decalage du centre, #3 = nom
+%% Avec align={broche}{coordonnee}, la carte est translatee pour que la broche
+%% tombe exactement sur la coordonnee (premier passage invisible).
+\newbox\ard@trashbox
+\newcommand\ard@boardscope[3]{%
+  \expandafter\ard@openscope\expandafter{\ard@at}%
+    \begin{scope}[shift={#2}]\def\ard@name{#3}#1\end{scope}
+    \coordinate (#3) at (0,0);
+  \end{scope}}
+\newcommand\ard@board[3]{%
+  \ifx\ard@alpin\@empty
+    \ard@boardscope{#1}{#2}{#3}%
+  \else
+    \begingroup\def\ard@at{(0,0)}%
+      \global\setbox\ard@trashbox\hbox{\pgfinterruptboundingbox
+        \ard@boardscope{#1}{#2}{#3}\endpgfinterruptboundingbox}%
+    \endgroup
+    \path (\ard@alat) coordinate (ard@tgt);
+    \pgfpointdiff{\pgfpointanchor{#3-\ard@alpin}{center}}{\pgfpointanchor{ard@tgt}{center}}%
+    \pgfgetlastxy\ard@adx\ard@ady
+    \edef\ard@at{(\ard@adx,\ard@ady)}%
+    \ard@boardscope{#1}{#2}{#3}%
+  \fi}
+\newcommand\ard@pinfont{\fontsize{3.3}{3.6}\selectfont\sffamily\bfseries}
+\newcommand\ard@pwm{\raisebox{.15ex}{\textasciitilde}}
+
+%% ouvre le repere de la carte (centre en #1)
+\newcommand\ard@openscope[1]{%
+  \begin{scope}[shift={#1}, rotate=\ard@rot, scale=\ard@scale,
+                x=2.54cm, y=2.54cm, every node/.append style={transform shape}]}
+
+%% petit connecteur femelle horizontal : \ard@header{x1}{x2}{y}
+\newcommand\ard@header[3]{%
+  \fill[ardHeader] ({#1-0.05},{#3-0.05}) rectangle ({#2+0.05},{#3+0.05});
+}
+\newcommand\ard@hole[2]{%
+  \fill[ardHole] ({#1-0.022},{#2-0.022}) rectangle ++(0.044,0.044);
+}
+%% connecteur male (ICSP)
+\newcommand\ard@malepin[2]{%
+  \fill[ardHeader] ({#1-0.045},{#2-0.045}) rectangle ++(0.09,0.09);
+  \fill[ardMetal] ({#1-0.018},{#2-0.018}) rectangle ++(0.036,0.036);
+}
+
+%% ==================================================================
+%% \arduinoUNO[options]{nom}   (alias : \arduinouno)
+%% ==================================================================
+\NewDocumentCommand\arduinoUNO{O{}m}{%
+  \pgfkeys{/arduino, at={(0,0)}, rotate=0, scale=1, labels=true,
+           board color=ardTeal, align={}{}, #1}%
+  \ard@board{\ard@drawuno}{(-1.35,-1.05)}{#2}%
+}
+
+\newcommand\arduinouno{\arduinoUNO}% ancien nom, conserve pour compatibilite
+
+%% ==================================================================
+%% \arduinoMEGA[options]{nom}   (Arduino Mega 2560, 4" x 2,1")
+%% ==================================================================
+\NewDocumentCommand\arduinoMEGA{O{}m}{%
+  \pgfkeys{/arduino, at={(0,0)}, rotate=0, scale=1, labels=true,
+           board color=ardTeal, align={}{}, #1}%
+  \ard@board{\ard@drawmega}{(-2.0,-1.05)}{#2}%
+}
+\newcommand\ard@drawmega{%
+  % --- carte
+  \fill[\ard@boardcolor, draw=ardTealDark, line width=0.5pt, rounded corners=0.5mm]
+    (0,0) rectangle (4.0,2.1);
+  \foreach \p in {(0.55,0.1),(0.6,2.0),(2.6,1.4),(2.6,0.3),(3.6,1.75),(3.8,0.1)}
+    {\fill[white, draw=ardTealDark!70] \p circle (0.0625);}
+  % --- USB, jack, regulateur, condensateurs (comme le UNO)
+  \fill[ardMetal!85!black, rounded corners=0.2mm] (-0.25,1.17) rectangle (0.4,1.7);
+  \fill[ardMetal] (-0.25,1.21) rectangle (0.36,1.66);
+  \fill[ardMetal!55!black] (-0.25,1.17) rectangle (-0.17,1.7);
+  \fill[black] (0.0,0.15) rectangle (0.5,0.48);
+  \fill[black] (-0.1,0.12) rectangle (0.0,0.51);
+  \fill[ardMetal!80!black] (0.51,0.67) rectangle (0.58,0.81);
+  \fill[black!85] (0.58,0.62) rectangle (0.72,0.86);
+  \foreach \ly in {0.68,0.74,0.80}{\fill[ardMetal!80!black] (0.72,\ly-0.012) rectangle (0.77,\ly+0.012);}
+  \foreach \cx in {0.98,1.2}{%
+    \fill[ardMetal, draw=ardMetal!60!black, line width=0.3pt] (\cx,0.5) circle (0.1);
+    \fill[black!80] (\cx-0.1,0.5) arc (180:360:0.1) -- cycle;}
+  % --- micro-controleurs
+  \fill[ardChip] (1.07,1.37) rectangle (1.23,1.53);                 % 16U2
+  \fill[ardChip, rounded corners=0.2mm] (1.7,0.82) rectangle (2.3,1.42); % ATmega2560
+  % --- LEDs
+  \foreach \ly/\lt in {1.7/L,1.57/TX,1.47/RX}{%
+    \fill[white] (0.9,\ly-0.025) rectangle (0.98,\ly+0.025);
+    \fill[orange!80] (0.92,\ly-0.018) rectangle (0.96,\ly+0.018);
+    \ifard@labels\node[text=white, font=\ard@pinfont, anchor=east] at (0.89,\ly) {\lt};\fi}
+  \fill[white] (2.91,1.5) rectangle (2.99,1.55);
+  \fill[green!70!black] (2.93,1.505) rectangle (2.97,1.545);
+  \ifard@labels\node[text=white, font=\ard@pinfont, anchor=west] at (3.0,1.525) {ON};\fi
+  % --- RESET et ICSP
+  \fill[ardMetal!80!black] (3.0,0.98) rectangle (3.22,1.2);
+  \fill[ardMetal] (3.02,1.0) rectangle (3.2,1.18);
+  \fill[red!65!black] (3.11,1.09) circle (0.06);
+  \foreach \ix in {2.77,2.87}{\foreach \iy in {0.99,1.09,1.19}{\ard@malepin{\ix}{\iy}}}
+  \foreach \ix in {0.52,0.62,0.72}{\foreach \iy in {1.73,1.83}{\ard@malepin{\ix}{\iy}}}
+  % --- logo
+  \begin{scope}[shift={(0.95,-0.84)}]
+    \draw[white, line width=0.9pt] (1.46,1.47) circle (0.085) (1.64,1.47) circle (0.085);
+    \draw[white, line width=0.6pt] (1.42,1.47) -- (1.5,1.47)
+          (1.6,1.47) -- (1.68,1.47) (1.64,1.43) -- (1.64,1.51);
+    \draw[white, line width=0.6pt, rounded corners=0.8mm] (1.8,1.38) rectangle (2.32,1.56);
+    \node[text=white, font=\fontsize{7.5}{8}\selectfont\sffamily\bfseries] at (2.06,1.47) {MEGA};
+    \node[text=white, font=\fontsize{4.5}{5}\selectfont\sffamily\bfseries] at (1.55,1.31) {Arduino};
+    \node[text=white, font=\fontsize{3}{3}\selectfont\sffamily] at (2.2,1.31) {2560};
+  \end{scope}
+  \ifard@labels
+    \node[text=white, font=\ard@pinfont] at (2.82,0.88) {ICSP};
+    \node[text=white, font=\ard@pinfont] at (0.62,1.645) {ICSP2};
+    \node[text=white, font=\ard@pinfont] at (2.2,1.72) {DIGITAL (PWM= \ard@pwm)};
+    \node[text=white, font=\ard@pinfont] at (3.11,1.72) {COMMUNICATION};
+    \node[text=white, font=\ard@pinfont] at (1.45,0.37) {POWER};
+    \node[text=white, font=\ard@pinfont] at (2.35,0.37) {ANALOG IN};
+    \node[text=white, font=\ard@pinfont, rotate=90] at (3.5,0.85) {DIGITAL};
+  \fi
+  % --- connecteurs du haut
+  \ard@header{0.84}{1.74}{2.0}\ard@header{1.9}{2.6}{2.0}\ard@header{2.76}{3.46}{2.0}%
+  \foreach \x/\n/\t in {0.84/SCL/{}, 0.94/SDA/{}, 1.04/AREF/AREF, 1.14/GND/GND,
+      1.24/D13/13, 1.34/D12/{\ard@pwm 12}, 1.44/D11/{\ard@pwm 11}, 1.54/D10/{\ard@pwm 10},
+      1.64/D9/{\ard@pwm 9}, 1.74/D8/{\ard@pwm 8}, 1.9/D7/{\ard@pwm 7}, 2.0/D6/{\ard@pwm 6},
+      2.1/D5/{\ard@pwm 5}, 2.2/D4/{\ard@pwm 4}, 2.3/D3/{\ard@pwm 3}, 2.4/D2/{\ard@pwm 2},
+      2.5/D1/{TX0\,1}, 2.6/D0/{RX0\,0},
+      2.76/D14/{TX3\,14}, 2.86/D15/{RX3\,15}, 2.96/D16/{TX2\,16}, 3.06/D17/{RX2\,17},
+      3.16/D18/{TX1\,18}, 3.26/D19/{RX1\,19}, 3.36/D20/{SDA\,20}, 3.46/D21/{SCL\,21}}{%
+    \ard@hole{\x}{2.0}%
+    \coordinate (\ard@name-\n) at (\x,2.0);
+    \ifard@labels
+      \node[rotate=90, anchor=east, text=white, font=\ard@pinfont, inner sep=0.4pt]
+        at (\x,1.935) {\t};
+    \fi}
+  % --- connecteurs du bas
+  \ard@header{1.1}{1.8}{0.1}\ard@header{2.0}{2.7}{0.1}\ard@header{2.9}{3.6}{0.1}%
+  \foreach \x/\n/\t in {1.1/NC/{}, 1.2/IOREF/IOREF, 1.3/RESET/RESET, 1.4/3V3/3V3,
+      1.5/5V/5V, 1.6/GND1/GND, 1.7/GND2/GND, 1.8/VIN/VIN,
+      2.0/A0/A0, 2.1/A1/A1, 2.2/A2/A2, 2.3/A3/A3, 2.4/A4/A4, 2.5/A5/A5, 2.6/A6/A6, 2.7/A7/A7,
+      2.9/A8/A8, 3.0/A9/A9, 3.1/A10/A10, 3.2/A11/A11, 3.3/A12/A12, 3.4/A13/A13,
+      3.5/A14/A14, 3.6/A15/A15}{%
+    \ard@hole{\x}{0.1}%
+    \coordinate (\ard@name-\n) at (\x,0.1);
+    \ifard@labels
+      \node[rotate=90, anchor=west, text=white, font=\ard@pinfont, inner sep=0.4pt]
+        at (\x,0.165) {\t};
+    \fi}
+  % --- double connecteur de droite (5V, D22..D53, GND)
+  \fill[ardHeader] (3.75,0.25) rectangle (3.95,2.05);
+  \foreach \k in {0,...,17}{%
+    \pgfmathsetmacro\ry{2.0-0.1*\k}%
+    \ard@hole{3.8}{\ry}\ard@hole{3.9}{\ry}%
+    \ifnum\k=0
+      \coordinate (\ard@name-5VA) at (3.8,\ry); \coordinate (\ard@name-5VB) at (3.9,\ry);
+      \def\ard@lt{5V}\def\ard@rt{5V}%
+    \else\ifnum\k=17
+      \coordinate (\ard@name-GNDA) at (3.8,\ry); \coordinate (\ard@name-GNDB) at (3.9,\ry);
+      \def\ard@lt{GND}\def\ard@rt{GND}%
+    \else
+      \pgfmathtruncatemacro\pl{20+2*\k}\pgfmathtruncatemacro\pr{21+2*\k}%
+      \coordinate (\ard@name-D\pl) at (3.8,\ry); \coordinate (\ard@name-D\pr) at (3.9,\ry);
+      \let\ard@lt\pl\let\ard@rt\pr
+    \fi\fi
+    \ifard@labels
+      \node[anchor=east, text=white, font=\ard@pinfont, inner sep=0.4pt] at (3.73,\ry) {\ard@lt};
+      \node[anchor=west, text=black!60, font=\ard@pinfont, inner sep=0.4pt] at (4.02,\ry) {\ard@rt};
+    \fi}
+  \coordinate (\ard@name-13) at (1.24,2.0);
+}
+
+%% ==================================================================
+%% \arduinoNANO[options]{nom}   (Arduino Nano, 1,7" x 0,7")
+%% Rangees de broches espacees de 0,6" : align={D12}{bb-d10} la pose
+%% a cheval sur la rainure (D12..TX1 en rangee d, D13..VIN en rangee h).
+%% ==================================================================
+\definecolor{ardNanoBlue}{HTML}{1F7BB6}
+\definecolor{ardGold}{HTML}{D4AF37}
+\NewDocumentCommand\arduinoNANO{O{}m}{%
+  \pgfkeys{/arduino, at={(0,0)}, rotate=0, scale=1, labels=true,
+           board color=ardNanoBlue, align={}{}, #1}%
+  \ard@board{\ard@drawnano}{(-0.85,-0.35)}{#2}%
+}
+\newcommand\ard@nanopin[2]{%
+  \fill[ardGold] (#1,#2) circle (0.036);
+  \fill[ardHole] (#1,#2) circle (0.018);}
+\newcommand\ard@drawnano{%
+  \fill[\ard@boardcolor, draw=\ard@boardcolor!60!black, line width=0.4pt, rounded corners=0.3mm]
+    (0,0) rectangle (1.7,0.7);
+  % USB mini-B
+  \fill[ardMetal!85!black, rounded corners=0.2mm] (-0.08,0.2) rectangle (0.3,0.5);
+  \fill[ardMetal] (-0.08,0.23) rectangle (0.27,0.47);
+  \fill[ardMetal!55!black] (-0.08,0.2) rectangle (-0.03,0.5);
+  % microcontroleur TQFP (tourne a 45 degres)
+  \fill[ardChip] (0.82,0.35) -- (0.97,0.5) -- (1.12,0.35) -- (0.97,0.2) -- cycle;
+  \fill[ardChip!60] (0.94,0.43) circle (0.008);
+  % regulateur, quartz, LEDs
+  \fill[black!80] (0.42,0.2) rectangle (0.54,0.3);
+  \fill[ardMetal] (0.6,0.42) rectangle (0.72,0.48);
+  \foreach \ly/\lt in {0.24/L, 0.31/TX, 0.38/RX, 0.45/PWR}{%
+    \fill[white] (1.2,\ly-0.018) rectangle (1.25,\ly+0.018);
+    \fill[orange!80] (1.21,\ly-0.012) rectangle (1.24,\ly+0.012);}
+  % bouton RESET
+  \fill[white!90!black] (1.27,0.21) rectangle (1.39,0.33);
+  \fill[black!40] (1.33,0.27) circle (0.03);
+  % ICSP
+  \foreach \ix in {1.49,1.59}{\foreach \iy in {0.25,0.35,0.45}{\ard@malepin{\ix}{\iy}}}
+  \ifard@labels
+    \node[text=white, font=\fontsize{2.6}{3}\selectfont\sffamily\bfseries, rotate=90] at (1.43,0.35) {NANO};
+    \node[text=white, font=\fontsize{2.6}{3}\selectfont\sffamily\bfseries] at (0.97,0.14) {ARDUINO.CC};
+  \fi
+  % broches du haut
+  \foreach \x/\n/\t in {0.15/D12/D12, 0.25/D11/D11, 0.35/D10/D10, 0.45/D9/D9, 0.55/D8/D8,
+      0.65/D7/D7, 0.75/D6/D6, 0.85/D5/D5, 0.95/D4/D4, 1.05/D3/D3, 1.15/D2/D2,
+      1.25/GND/GND, 1.35/RST/RST, 1.45/D0/RX0, 1.55/D1/TX1}{%
+    \ard@nanopin{\x}{0.65}%
+    \coordinate (\ard@name-\n) at (\x,0.65);
+    \ifard@labels\node[text=white, font=\fontsize{2.4}{2.6}\selectfont\sffamily\bfseries,
+        inner sep=0.3pt, anchor=north] at (\x,0.6) {\t};\fi}
+  % broches du bas
+  \foreach \x/\n/\t in {0.15/D13/D13, 0.25/3V3/3V3, 0.35/AREF/REF, 0.45/A0/A0, 0.55/A1/A1,
+      0.65/A2/A2, 0.75/A3/A3, 0.85/A4/A4, 0.95/A5/A5, 1.05/A6/A6, 1.15/A7/A7,
+      1.25/5V/5V, 1.35/RST2/RST, 1.45/GND2/GND, 1.55/VIN/VIN}{%
+    \ard@nanopin{\x}{0.05}%
+    \coordinate (\ard@name-\n) at (\x,0.05);
+    \ifard@labels\node[text=white, font=\fontsize{2.4}{2.6}\selectfont\sffamily\bfseries,
+        inner sep=0.3pt, anchor=south] at (\x,0.1) {\t};\fi}
+  \coordinate (\ard@name-RX0) at (1.45,0.65);
+  \coordinate (\ard@name-TX1) at (1.55,0.65);
+  \coordinate (\ard@name-13) at (0.15,0.05);
+}
+
+\newcommand\ard@drawuno{%
+  % --- carte
+  \fill[\ard@boardcolor, draw=ardTealDark, line width=0.5pt, rounded corners=0.5mm]
+    (0,0) -- (2.62,0) -- (2.7,0.08) -- (2.7,1.47) -- (2.6,1.57)
+    -- (2.6,2.1) -- (0,2.1) -- cycle;
+  % trous de fixation
+  \foreach \p in {(0.55,0.1),(0.6,2.0),(2.6,1.4),(2.6,0.3)}
+    {\fill[white, draw=ardTealDark!70] \p circle (0.0625);}
+  % --- prise USB-B
+  \fill[ardMetal!85!black, rounded corners=0.2mm] (-0.25,1.17) rectangle (0.4,1.7);
+  \fill[ardMetal] (-0.25,1.21) rectangle (0.36,1.66);
+  \fill[ardMetal!55!black] (-0.25,1.17) rectangle (-0.17,1.7);
+  % --- prise jack d'alimentation
+  \fill[black] (0.0,0.15) rectangle (0.5,0.48);
+  \fill[black] (-0.1,0.12) rectangle (0.0,0.51);
+  % --- bouton RESET
+  \fill[ardMetal!80!black] (0.12,1.86) rectangle (0.32,2.06);
+  \fill[ardMetal] (0.14,1.88) rectangle (0.30,2.04);
+  \fill[red!65!black] (0.22,1.96) circle (0.055);
+  \ifard@labels\node[text=white, font=\ard@pinfont] at (0.22,1.79) {RESET};\fi
+  % --- regulateur
+  \fill[ardMetal!80!black] (0.51,0.67) rectangle (0.58,0.81);            % grosse patte (languette)
+  \fill[black!85] (0.58,0.62) rectangle (0.72,0.86);                     % boitier
+  \foreach \ly in {0.68,0.74,0.80}{\fill[ardMetal!80!black] (0.72,\ly-0.012) rectangle (0.77,\ly+0.012);}
+  % --- condensateurs
+  \foreach \cx in {0.98,1.2}{%
+    \fill[ardMetal, draw=ardMetal!60!black, line width=0.3pt] (\cx,0.5) circle (0.1);
+    \fill[black!80] (\cx-0.1,0.5) arc (180:360:0.1) -- cycle;
+  }
+  % --- micro-controleurs
+  \fill[ardChip, rounded corners=0.2mm] (1.4,0.62) rectangle (2.62,0.86);  % ATmega328P
+  \fill[ardChip] (1.07,1.37) rectangle (1.23,1.53);                      % 16U2
+  % --- LEDs CMS
+  \foreach \ly/\lt in {1.7/L,1.57/TX,1.47/RX}{%
+    \fill[white] (0.9,\ly-0.025) rectangle (0.98,\ly+0.025);
+    \fill[orange!80] (0.92,\ly-0.018) rectangle (0.96,\ly+0.018);
+    \ifard@labels\node[text=white, font=\ard@pinfont, anchor=east] at (0.89,\ly) {\lt};\fi
+  }
+  \fill[white] (2.38,1.53) rectangle (2.46,1.58);
+  \fill[green!70!black] (2.4,1.535) rectangle (2.44,1.575);
+  \ifard@labels\node[text=white, font=\ard@pinfont, anchor=west] at (2.47,1.555) {ON};\fi
+  % --- logo
+  \draw[white, line width=0.9pt] (1.46,1.47) circle (0.085) (1.64,1.47) circle (0.085);
+  \draw[white, line width=0.6pt] (1.42,1.47) -- (1.5,1.47)
+        (1.6,1.47) -- (1.68,1.47) (1.64,1.43) -- (1.64,1.51);
+  \draw[white, line width=0.6pt, rounded corners=0.6mm] (1.8,1.38) rectangle (2.2,1.56);
+  \node[text=white, font=\fontsize{8}{8}\selectfont\sffamily\bfseries] at (2.0,1.47) {UNO};
+  \node[text=white, font=\fontsize{4.5}{5}\selectfont\sffamily\bfseries] at (1.55,1.31) {Arduino};
+  % --- ICSP (2x3) a droite, ICSP2 en haut a gauche
+  \foreach \ix in {2.47,2.57}{\foreach \iy in {0.98,1.08,1.18}{\ard@malepin{\ix}{\iy}}}
+  \foreach \ix in {0.52,0.62,0.72}{\foreach \iy in {1.73,1.83}{\ard@malepin{\ix}{\iy}}}
+  \ifard@labels
+    \node[text=white, font=\ard@pinfont, rotate=90] at (2.36,1.08) {ICSP};
+    \node[text=white, font=\ard@pinfont] at (0.62,1.645) {ICSP2};
+    \node[text=white, font=\ard@pinfont] at (2.1,1.72) {DIGITAL (PWM= \ard@pwm)};
+    \node[text=white, font=\ard@pinfont] at (1.45,0.37) {POWER};
+    \node[text=white, font=\ard@pinfont] at (2.25,0.37) {ANALOG IN};
+  \fi
+  % --- connecteurs du haut
+  \ard@header{0.74}{1.64}{2.0}%
+  \ard@header{1.8}{2.5}{2.0}%
+  \foreach \x/\n/\t in {0.74/SCL/{}, 0.84/SDA/{}, 0.94/AREF/AREF, 1.04/GND/GND,
+      1.14/D13/13, 1.24/D12/12, 1.34/D11/{\ard@pwm 11}, 1.44/D10/{\ard@pwm 10},
+      1.54/D9/{\ard@pwm 9}, 1.64/D8/8, 1.8/D7/7, 1.9/D6/{\ard@pwm 6},
+      2.0/D5/{\ard@pwm 5}, 2.1/D4/4, 2.2/D3/{\ard@pwm 3}, 2.3/D2/2,
+      2.4/D1/{TX\,1}, 2.5/D0/{RX\,0}}{%
+    \ard@hole{\x}{2.0}%
+    \coordinate (\ard@name-\n) at (\x,2.0);
+    \ifard@labels
+      \node[rotate=90, anchor=east, text=white, font=\ard@pinfont, inner sep=0.4pt]
+        at (\x,1.935) {\t};
+    \fi
+  }
+  % --- connecteurs du bas
+  \ard@header{1.1}{1.8}{0.1}%
+  \ard@header{2.0}{2.5}{0.1}%
+  \foreach \x/\n/\t in {1.1/NC/{}, 1.2/IOREF/IOREF, 1.3/RESET/RESET, 1.4/3V3/3V3,
+      1.5/5V/5V, 1.6/GND1/GND, 1.7/GND2/GND, 1.8/VIN/VIN,
+      2.0/A0/A0, 2.1/A1/A1, 2.2/A2/A2, 2.3/A3/A3, 2.4/A4/A4, 2.5/A5/A5}{%
+    \ard@hole{\x}{0.1}%
+    \coordinate (\ard@name-\n) at (\x,0.1);
+    \ifard@labels
+      \node[rotate=90, anchor=west, text=white, font=\ard@pinfont, inner sep=0.4pt]
+        at (\x,0.165) {\t};
+    \fi
+  }
+  % alias pratiques
+  \coordinate (\ard@name-13) at (1.14,2.0);
+  \coordinate (\ard@name-GND3) at (1.04,2.0);
+}
+
+%% ==================================================================
+%% \breadboard[options]{nom}
+%% trous : nom-a1 ... nom-j<columns>
+%% rails : nom-tp<c>, nom-tn<c> (haut +/-), nom-bp<c>, nom-bn<c> (bas +/-)
+%% ==================================================================
+\NewDocumentCommand\breadboard{O{}m}{%
+  \pgfkeys{/arduino, at={(0,0)}, rotate=0, scale=1, labels=true, columns=30, align={}{}, #1}%
+  \pgfmathtruncatemacro\bb@n{\bb@cols}%
+  \pgfmathsetmacro\bb@cx{(\bb@n-1)*0.05}%
+  \pgfmathsetmacro\bb@xmax{(\bb@n-1)*0.1+0.25}%
+  \ard@board{\bb@draw}{(-\bb@cx,0.55)}{#2}%
+}
+
+\newcommand\bb@font{\fontsize{3.6}{4}\selectfont\sffamily}
+\newcommand\bb@draw{%
+  % corps
+  \fill[bbBody, draw=black!35, line width=0.4pt, rounded corners=0.6mm]
+    (-0.25,-1.65) rectangle (\bb@xmax,0.55);
+  % rainure centrale
+  \fill[bbChannel] (-0.25,-0.5) rectangle (\bb@xmax,-0.6);
+  % bandes des rails
+  \fill[black!8] (-0.25,0.24) rectangle (\bb@xmax,0.55);
+  \fill[black!8] (-0.25,-1.34) rectangle (\bb@xmax,-1.65);
+  \draw[bbBlue, line width=0.6pt] (-0.15,0.48) -- (\bb@xmax-0.1,0.48);
+  \draw[bbRed,  line width=0.6pt] (-0.15,0.22) -- (\bb@xmax-0.1,0.22);
+  \draw[bbBlue, line width=0.6pt] (-0.15,-1.32) -- (\bb@xmax-0.1,-1.32);
+  \draw[bbRed,  line width=0.6pt] (-0.15,-1.58) -- (\bb@xmax-0.1,-1.58);
+  \ifard@labels
+    \foreach \xx in {-0.15,\bb@xmax-0.1}{%
+      \node[text=bbBlue, font=\bb@font\bfseries] at (\xx,0.4) {$-$};
+      \node[text=bbRed,  font=\bb@font\bfseries] at (\xx,0.3) {$+$};
+      \node[text=bbBlue, font=\bb@font\bfseries] at (\xx,-1.4) {$-$};
+      \node[text=bbRed,  font=\bb@font\bfseries] at (\xx,-1.5) {$+$};
+    }
+  \fi
+  % trous
+  \foreach \c in {1,...,\bb@n}{%
+    \pgfmathsetmacro\bbx{(\c-1)*0.1}%
+    \foreach \r/\ry in {a/0,b/-0.1,c/-0.2,d/-0.3,e/-0.4,f/-0.7,g/-0.8,h/-0.9,i/-1.0,j/-1.1}{%
+      \coordinate (\ard@name-\r\c) at (\bbx,\ry);
+      \fill[bbHole] (\bbx-0.02,\ry-0.02) rectangle ++(0.04,0.04);
+    }
+    \foreach \r/\ry in {tn/0.4,tp/0.3,bn/-1.4,bp/-1.5}{%
+      \coordinate (\ard@name-\r\c) at (\bbx,\ry);
+    }
+    \pgfmathtruncatemacro\bbm{mod(\c,6)}%
+    \ifnum\bbm=0\else
+      \foreach \ry in {0.4,0.3,-1.4,-1.5}{%
+        \fill[bbHole] (\bbx-0.02,\ry-0.02) rectangle ++(0.04,0.04);}
+    \fi
+    \ifard@labels
+      \pgfmathtruncatemacro\bbf{mod(\c,5)}%
+      \ifnum\c=1 \def\bbf{0}\fi
+      \ifnum\bbf=0
+        \node[font=\bb@font, text=black!60] at (\bbx,0.1) {\c};
+        \node[font=\bb@font, text=black!60] at (\bbx,-1.2) {\c};
+      \fi
+    \fi
+  }
+  \ifard@labels
+    \foreach \r/\ry in {a/0,b/-0.1,c/-0.2,d/-0.3,e/-0.4,f/-0.7,g/-0.8,h/-0.9,i/-1.0,j/-1.1}{%
+      \node[font=\bb@font, text=black!60] at (-0.15,\ry) {\r};
+      \node[font=\bb@font, text=black!60] at (\bb@xmax-0.1,\ry) {\r};
+    }
+  \fi
+}
+
+%% ==================================================================
+%% Repere local d'un composant : origine en #1, axe x vers #2
+%% ==================================================================
+\newcommand\ard@frame[2]{%
+  \path (#1) coordinate (ard@A) (#2) coordinate (ard@B);
+  \pgfpointdiff{\pgfpointanchor{ard@A}{center}}{\pgfpointanchor{ard@B}{center}}%
+  \pgfgetlastxy\ard@dx\ard@dy
+  \pgfmathsetmacro\ard@ang{atan2(\ard@dy,\ard@dx)}%
+  \pgfmathsetmacro\ard@L{veclen(\ard@dx,\ard@dy)/72.27}% en pouces
+  \pgfmathsetmacro\ard@m{\ard@L/2}%
+}
+\tikzset{ard leg/.style={draw=ardMetal!70!black, line width=0.45mm, line cap=round}}
+
+%% ------------------------------------------------------------------
+%% \led[color=..., lift=...]{anode}{cathode}
+%% ------------------------------------------------------------------
+\pgfkeys{/arduino/led/.is family, /arduino/led,
+  name/.store in=\ac@name, label/.store in=\ac@label,
+  color/.store in=\ard@ledcol, lift/.store in=\ard@lift}
+\NewDocumentCommand\led{O{}mm}{%
+  \pgfkeys{/arduino/led, name={}, label={}, color=red, lift=0, #1}%
+  \ard@frame{#2}{#3}%
+  \begin{scope}[shift={(ard@A)}, rotate=\ard@ang, x=2.54cm, y=2.54cm]
+    \draw[ard leg] (0,0) -- (\ard@m-0.03,\ard@lift) (\ard@L,0) -- (\ard@m+0.03,\ard@lift);
+    \begin{scope}
+      \clip (\ard@m-0.2,\ard@lift-0.2) rectangle (\ard@m+0.095,\ard@lift+0.2);
+      \fill[\ard@ledcol!75!black] (\ard@m,\ard@lift) circle (0.115);
+    \end{scope}
+    \shade[ball color=\ard@ledcol] (\ard@m,\ard@lift) circle (0.095);
+    \ac@pin{0}{A}\ac@pin{\ard@L}{K}\ac@center{\ard@m}{\ard@lift}%
+    \ac@putlabel{\ard@m}{\ard@lift+0.19}%
+  \end{scope}%
+}
+
+%% ------------------------------------------------------------------
+%% \resistor[ohms=..., lift=..., tolerance=gold]{p1}{p2}
+%% ------------------------------------------------------------------
+\pgfkeys{/arduino/resistor/.is family, /arduino/resistor,
+  name/.store in=\ac@name, label/.store in=\ac@label,
+  ohms/.store in=\ard@ohms, lift/.store in=\ard@lift,
+  tolerance/.store in=\ard@tol}
+\newcommand\ard@bandcol[1]{%
+  \ifnum#1<0 ardrbm\the\numexpr-(#1)\relax\else ardrb#1\fi}
+\newcommand\ard@bands[1]{%
+  \edef\ard@e{\fpeval{floor(ln(#1)/ln(10)+1e-9)-1}}%
+  \edef\ard@nn{\fpeval{round((#1)/(10^(\ard@e)))}}%
+  \ifnum\ard@nn>99 \edef\ard@nn{\fpeval{\ard@nn/10}}\edef\ard@e{\fpeval{\ard@e+1}}\fi
+  \edef\ard@da{\fpeval{trunc(\ard@nn/10)}}%
+  \edef\ard@db{\fpeval{\ard@nn-10*\ard@da}}%
+}
+\NewDocumentCommand\resistor{O{}mm}{%
+  \pgfkeys{/arduino/resistor, name={}, label={}, ohms=220, lift=0, tolerance=gold, #1}%
+  \ard@bands{\ard@ohms}%
+  \ard@frame{#2}{#3}%
+  \begin{scope}[shift={(ard@A)}, rotate=\ard@ang, x=2.54cm, y=2.54cm]
+    \draw[ard leg, rounded corners=0.3mm] (0,0) -- (\ard@m-0.12,\ard@lift)
+         -- (\ard@m+0.12,\ard@lift) -- (\ard@L,0);
+    \fill[resBody, draw=resBody!55!black, line width=0.3pt, rounded corners=0.35mm]
+      (\ard@m-0.135,\ard@lift-0.048) rectangle (\ard@m+0.135,\ard@lift+0.048);
+    \foreach \bp/\bc in {-0.085/\ard@bandcol{\ard@da}, -0.045/\ard@bandcol{\ard@db},
+                         -0.005/\ard@bandcol{\ard@e}, 0.08/ardrb\ard@tol}{%
+      \fill[\bc] (\ard@m+\bp-0.011,\ard@lift-0.048) rectangle ++(0.022,0.096);}
+    \ac@pin{0}{1}\ac@pin{\ard@L}{2}\ac@center{\ard@m}{\ard@lift}%
+    \ac@putlabel{\ard@m}{\ard@lift+0.13}%
+  \end{scope}%
+}
+
+%% ------------------------------------------------------------------
+%% \pushbutton[color=..., flip]{p1}{p2}
+%% p1, p2 : deux pattes alignees (ex. e10 et f10, de part et d'autre
+%% de la rainure). Le bouton s'etend de 0,2" sur le cote gauche du
+%% vecteur p1->p2 (option flip pour l'autre cote).
+%% ------------------------------------------------------------------
+\pgfkeys{/arduino/button/.is family, /arduino/button,
+  name/.store in=\ac@name, label/.store in=\ac@label,
+  color/.store in=\ard@btncol, width/.store in=\ard@bw,
+  flip/.code={\def\ard@bw{-0.2}}}
+\NewDocumentCommand\pushbutton{O{}mm}{%
+  \pgfkeys{/arduino/button, name={}, label={}, color=black!75, width=0.2, #1}%
+  \ard@frame{#2}{#3}%
+  \begin{scope}[shift={(ard@A)}, rotate=\ard@ang, x=2.54cm, y=2.54cm]
+    \pgfmathsetmacro\ard@bm{\ard@bw/2}%
+    \foreach \px/\py in {0/0, \ard@L/0, 0/\ard@bw, \ard@L/\ard@bw}{%
+      \fill[ardMetal!70!black] (\px-0.025,\py-0.025) rectangle ++(0.05,0.05);}
+    \fill[black!80, rounded corners=0.3mm]
+      (\ard@m-0.125,\ard@bm-0.125) rectangle (\ard@m+0.125,\ard@bm+0.125);
+    \fill[ardMetal!60] (\ard@m-0.105,\ard@bm-0.105) rectangle (\ard@m+0.105,\ard@bm+0.105);
+    \foreach \cx/\cy in {-0.08/-0.08,-0.08/0.08,0.08/-0.08,0.08/0.08}{%
+      \fill[black!70] (\ard@m+\cx,\ard@bm+\cy) circle (0.012);}
+    \shade[ball color=\ard@btncol] (\ard@m,\ard@bm) circle (0.065);
+    \ac@pin{0}{1}\ac@pin{\ard@L}{2}\ac@pin[\ard@bw]{0}{3}\ac@pin[\ard@bw]{\ard@L}{4}%
+    \ac@center{\ard@m}{\ard@bm}%
+  \end{scope}%
+}
+
+%% ------------------------------------------------------------------
+%% \potentiometer[color=..., lift=..., angle=...]{p1}{p3}
+%% le curseur est au milieu de p1 et p3
+%% ------------------------------------------------------------------
+\pgfkeys{/arduino/pot/.is family, /arduino/pot,
+  name/.store in=\ac@name, label/.store in=\ac@label,
+  color/.store in=\ard@potcol, lift/.store in=\ard@lift,
+  angle/.store in=\ard@potang}
+\NewDocumentCommand\potentiometer{O{}mm}{%
+  \pgfkeys{/arduino/pot, name={}, label={}, color=bbBlue!80!black, lift=0.17, angle=30, #1}%
+  \ard@frame{#2}{#3}%
+  \begin{scope}[shift={(ard@A)}, rotate=\ard@ang, x=2.54cm, y=2.54cm]
+    \draw[ard leg] (0,0) -- (0,\ard@lift) (\ard@m,0) -- (\ard@m,\ard@lift)
+                   (\ard@L,0) -- (\ard@L,\ard@lift);
+    \fill[\ard@potcol, draw=\ard@potcol!60!black, rounded corners=0.4mm]
+      (\ard@m-0.19,\ard@lift-0.13) rectangle (\ard@m+0.19,\ard@lift+0.25);
+    \shade[ball color=white] (\ard@m,\ard@lift+0.06) circle (0.13);
+    \draw[black!70, line width=0.5mm]
+      ($(\ard@m,\ard@lift+0.06)+(\ard@potang:0.1)$) -- ($(\ard@m,\ard@lift+0.06)+(\ard@potang+180:0.1)$);
+    \ac@pin{0}{1}\ac@pin{\ard@m}{W}\ac@pin{\ard@L}{3}\ac@center{\ard@m}{\ard@lift}%
+    \ac@putlabel{\ard@m}{\ard@lift+0.34}%
+  \end{scope}%
+}
+
+%% ==================================================================
+%% Fils
+%%   \wire[couleur][options TikZ]{depart}{arrivee}
+%%   style TikZ : \path[wire=red] (A) -- ++(0,1) -| (B);
+%% ==================================================================
+\colorlet{ardWireCol}{blue}\def\ard@wc{ardWireCol}\def\ard@ww{0.6mm}
+\tikzset{
+  wire color/.code={\colorlet{ardWireCol}{#1}\def\ard@wc{ardWireCol}},
+  wire width/.code={\def\ard@ww{#1}},
+  wire/.style={wire color=#1, line cap=round, line join=round, rounded corners=1.5mm,
+    preaction={draw=\ard@wc!55!black, line width=\ard@ww+0.3mm},
+    postaction={draw=\ard@wc, line width=\ard@ww}},
+  wire/.default=blue,
+  hv/.style={to path={-| (\tikztotarget)}},
+  vh/.style={to path={|- (\tikztotarget)}},
+  up/.style={to path={-- ++(0,#1) -| (\tikztotarget)}},
+  down/.style={to path={-- ++(0,-#1) -| (\tikztotarget)}},
+  up/.default=1cm, down/.default=1cm,
+}
+\NewDocumentCommand\wire{O{blue}O{}mm}{%
+  \path[wire=#1,#2] (#3) to (#4);
+  \fill[black!75] (#3) circle (0.45mm) (#4) circle (0.45mm);
+}
+
+%% ==================================================================
+%% Composants supplementaires (v1.3)
+%% Tous : \commande[options]{premiere patte}{derniere patte}
+%% Options communes : name=, label=, lift=, flip, color=
+%% Avec name=X, chaque patte devient une coordonnee (X-<patte>).
+%% ==================================================================
+\newif\ifac@flip
+\pgfkeys{/arduino/comp/.is family, /arduino/comp,
+  name/.store in=\ac@name, label/.store in=\ac@label, color/.store in=\ac@color,
+  lift/.store in=\ac@lift, text/.store in=\ac@text, type/.store in=\ac@type,
+  angle/.store in=\ac@angle, digit/.store in=\ac@digit, segments/.store in=\ac@segs,
+  line1/.store in=\ac@lineA, line2/.store in=\ac@lineB, backlight/.store in=\ac@bl,
+  count/.store in=\ac@count, colors/.store in=\ac@colors, spacing/.store in=\ac@spacing,
+  state/.store in=\ac@state, common/.store in=\ac@common, pins/.store in=\ac@pinlist,
+  band/.store in=\ac@band, size/.store in=\ac@size, flip/.is if=ac@flip,
+}
+\newcommand\ac@reset{\pgfkeys{/arduino/comp, name={}, label={}, lift=0, flip=false,
+  text={}, angle=0, digit={}, segments={}, colors={}, color=black, size=0.1}}
+\newcommand\ac@open[2]{%
+  \ard@frame{#1}{#2}%
+  \ifac@flip\def\ac@ys{-1}\else\def\ac@ys{1}\fi
+  \begin{scope}[shift={(ard@A)}, rotate=\ard@ang, x=2.54cm, y=2.54cm, yscale=\ac@ys]}
+\newcommand\ac@close{\end{scope}}
+\newcommand\ac@pin[3][0]{%
+  \ifx\ac@name\@empty\else\coordinate (\ac@name-#3) at (#2,#1);\fi}
+\newcommand\ac@center[2]{%
+  \ifx\ac@name\@empty\else\coordinate (\ac@name) at (#1,#2);\fi}
+\newcommand\ac@putlabel[2]{%
+  \ifx\ac@label\@empty\else
+    \node[font=\footnotesize\sffamily, inner sep=1pt] at (#1,#2) {\ac@label};\fi}
+\tikzset{ac text/.style={transform shape, yscale=\ac@ys, inner sep=0pt}}
+\newcommand\ac@tiny[1]{\fontsize{#1}{#1}\selectfont\sffamily\bfseries}
+\newcommand\ac@leg[4]{\draw[ard leg] (#1,#2) -- (#3,#4);}
+\newcommand\ac@pinsq[2]{\fill[ardMetal!70!black] (#1-0.022,#2-0.022) rectangle ++(0.044,0.044);}
+
+%% ---------------- composants passifs a 2 pattes -------------------
+
+%% \capacitor[text=104, color=]{p1}{p2}  condensateur ceramique
+\NewDocumentCommand\capacitor{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, color=ardCeramic, text=104, #1}%
+  \ac@open{#2}{#3}%
+    \ac@pin{0}{1}\ac@pin{\ard@L}{2}\ac@center{\ard@m}{\ac@lift}%
+    \ac@leg{0}{0}{\ard@m-0.05}{\ac@lift}\ac@leg{\ard@L}{0}{\ard@m+0.05}{\ac@lift}%
+    \shade[ball color=\ac@color] (\ard@m,\ac@lift) ellipse (0.12 and 0.055);
+    \node[ac text, font=\ac@tiny{3}, text=black!80] at (\ard@m,\ac@lift) {\ac@text};
+    \ac@putlabel{\ard@m}{\ac@lift+0.14}%
+  \ac@close}
+\definecolor{ardCeramic}{HTML}{E9A23B}
+
+%% \ecapacitor[size=0.1, color=]{+}{-}  condensateur electrolytique
+\NewDocumentCommand\ecapacitor{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, color=ardElcoBlue, #1}%
+  \ac@open{#2}{#3}%
+    \ac@pin{0}{+}\ac@pin{\ard@L}{-}\ac@center{\ard@m}{\ac@lift}%
+    \ac@leg{0}{0}{\ard@m}{\ac@lift}\ac@leg{\ard@L}{0}{\ard@m}{\ac@lift}%
+    \fill[\ac@color] (\ard@m,\ac@lift) circle (\ac@size);
+    \begin{scope}
+      \clip (\ard@m,\ac@lift) circle (\ac@size);
+      \fill[black!15] (\ard@m+0.35*\ac@size,\ac@lift-\ac@size) rectangle ++(\ac@size,2*\ac@size);
+    \end{scope}
+    \shade[ball color=ardMetal!80!white] (\ard@m,\ac@lift) circle (0.78*\ac@size);
+    \draw[ardMetal!50!black, line width=0.25pt]
+      (\ard@m-0.45*\ac@size,\ac@lift) -- (\ard@m+0.45*\ac@size,\ac@lift)
+      (\ard@m,\ac@lift-0.45*\ac@size) -- (\ard@m,\ac@lift+0.45*\ac@size);
+    \node[ac text, font=\ac@tiny{4}, text=black!70] at (\ard@m+0.88*\ac@size,\ac@lift) {$-$};
+    \ac@putlabel{\ard@m}{\ac@lift+\ac@size+0.08}%
+  \ac@close}
+\definecolor{ardElcoBlue}{HTML}{23408E}
+
+%% \diode[color=, band=]{anode}{cathode}
+\NewDocumentCommand\diode{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, color=black!85, band=black!12, #1}%
+  \ac@open{#2}{#3}%
+    \ac@pin{0}{A}\ac@pin{\ard@L}{K}\ac@center{\ard@m}{\ac@lift}%
+    \draw[ard leg, rounded corners=0.3mm] (0,0) -- (\ard@m-0.08,\ac@lift)
+       -- (\ard@m+0.08,\ac@lift) -- (\ard@L,0);
+    \fill[\ac@color, rounded corners=0.3mm] (\ard@m-0.1,\ac@lift-0.04) rectangle (\ard@m+0.1,\ac@lift+0.04);
+    \fill[\ac@band] (\ard@m+0.05,\ac@lift-0.04) rectangle (\ard@m+0.075,\ac@lift+0.04);
+    \ac@putlabel{\ard@m}{\ac@lift+0.13}%
+  \ac@close}
+
+%% \photoresistor{p1}{p2}  (LDR)
+\NewDocumentCommand\photoresistor{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, #1}%
+  \ac@open{#2}{#3}%
+    \ac@pin{0}{1}\ac@pin{\ard@L}{2}\ac@center{\ard@m}{\ac@lift}%
+    \ac@leg{0}{0}{\ard@m-0.06}{\ac@lift}\ac@leg{\ard@L}{0}{\ard@m+0.06}{\ac@lift}%
+    \fill[orange!25!white, draw=black!45, line width=0.3pt] (\ard@m,\ac@lift) circle (0.095);
+    \begin{scope}
+      \clip (\ard@m,\ac@lift) circle (0.08);
+      \draw[red!55!black, line width=0.45pt] (\ard@m-0.075,\ac@lift-0.07)
+        \foreach \i in {0,...,6}{ -- ++(0,{0.14*(1-2*mod(\i,2))}) -- ++(0.024,0)};
+    \end{scope}
+    \ac@putlabel{\ard@m}{\ac@lift+0.17}%
+  \ac@close}
+
+%% \thermistor[color=]{p1}{p2}  (CTN / NTC)
+\NewDocumentCommand\thermistor{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, color=ardNTC, #1}%
+  \ac@open{#2}{#3}%
+    \ac@pin{0}{1}\ac@pin{\ard@L}{2}\ac@center{\ard@m}{\ac@lift}%
+    \ac@leg{0}{0}{\ard@m}{\ac@lift}\ac@leg{\ard@L}{0}{\ard@m}{\ac@lift}%
+    \shade[ball color=\ac@color] (\ard@m,\ac@lift) ellipse (0.075 and 0.06);
+    \ac@putlabel{\ard@m}{\ac@lift+0.13}%
+  \ac@close}
+\definecolor{ardNTC}{HTML}{2F6B3A}
+
+%% \buzzer{+}{-}
+\NewDocumentCommand\buzzer{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, color=black!88, #1}%
+  \ac@open{#2}{#3}%
+    \ac@pin{0}{+}\ac@pin{\ard@L}{-}\ac@center{\ard@m}{\ac@lift}%
+    \fill[\ac@color] (\ard@m,\ac@lift) circle (0.235);
+    \draw[black!55, line width=0.4pt] (\ard@m,\ac@lift) circle (0.2);
+    \fill[black!50] (\ard@m,\ac@lift) circle (0.035);
+    \fill[black] (\ard@m,\ac@lift) circle (0.022);
+    \node[ac text, font=\ac@tiny{6}, text=white] at (\ard@m-0.12,\ac@lift+0.11) {+};
+    \ac@putlabel{\ard@m}{\ac@lift+0.32}%
+  \ac@close}
+
+%% ---------------- entrees et capteurs -----------------------------
+
+%% \rgbled[common=cathode|anode, color=]{R}{B}  pattes : R, COM, G, B
+\NewDocumentCommand\rgbled{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, color=white, common=cathode, #1}%
+  \ac@open{#2}{#3}%
+    \pgfmathsetmacro\ac@p{\ard@L/3}%
+    \foreach \n [count=\i from 0] in {R,COM,G,B}{%
+      \pgfmathsetmacro\px{\i*\ac@p}\ac@pin{\px}{\n}%
+      \draw[ard leg] (\px,0) -- (\ard@m+0.4*\px-0.4*\ard@m,\ac@lift);}
+    \def\ac@tmp{anode}\ifx\ac@common\ac@tmp\ac@pin{\ac@p}{VCC}\else\ac@pin{\ac@p}{GND}\fi
+    \ac@center{\ard@m}{\ac@lift}%
+    \fill[black!25] (\ard@m,\ac@lift) circle (0.115);
+    \shade[ball color=\ac@color!85!gray, opacity=0.95] (\ard@m,\ac@lift) circle (0.097);
+    \foreach \cc/\dx in {red/-0.03, green!70!black/0, blue/0.03}{%
+      \fill[\cc, opacity=0.6] (\ard@m+\dx,\ac@lift) circle (0.012);}
+    \ac@putlabel{\ard@m}{\ac@lift+0.18}%
+  \ac@close}
+
+%% boitier TO-92 : \ac@tonine{texte}
+\newcommand\ac@tonine[1]{%
+  \pgfmathsetmacro\ac@p{\ard@L/2}%
+  \foreach \i in {0,1,2}{\ac@leg{\i*\ac@p}{0}{\i*\ac@p}{\ac@lift}}
+  \fill[black!85] (\ard@m-0.095,\ac@lift-0.06) -- (\ard@m+0.095,\ac@lift-0.06)
+    arc[start angle=0, end angle=180, x radius=0.095, y radius=0.13] -- cycle;
+  \draw[black!45, line width=0.5pt] (\ard@m-0.09,\ac@lift-0.058) -- (\ard@m+0.09,\ac@lift-0.058);
+  \node[ac text, font=\ac@tiny{2.6}, text=white] at (\ard@m,\ac@lift-0.005) {#1};
+  \ac@center{\ard@m}{\ac@lift}%
+  \ac@putlabel{\ard@m}{\ac@lift+0.17}%
+}
+%% \tempsensor[type=TMP36|LM35]{+Vs}{GND}  pattes : VS, VOUT, GND
+\NewDocumentCommand\tempsensor{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, type=TMP36, #1}%
+  \ac@open{#2}{#3}%
+    \ac@pin{0}{VS}\ac@pin{\ard@m}{VOUT}\ac@pin{\ard@L}{GND}%
+    \ac@tonine{\ac@type}%
+  \ac@close}
+%% \transistor[type=BC547, pins={C,B,E}]{p1}{p3}
+\NewDocumentCommand\transistor{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, type=BC547, pins={C,B,E}, #1}%
+  \ac@open{#2}{#3}%
+    \foreach \n [count=\i from 0] in \ac@pinlist {\ac@pin{\i*\ard@m}{\n}}%
+    \ac@tonine{\ac@type}%
+  \ac@close}
+
+%% \ultrasonic{VCC}{GND}  HC-SR04 ; pattes : VCC, TRIG, ECHO, GND
+\NewDocumentCommand\ultrasonic{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, color=ardSonarBlue, #1}%
+  \ac@open{#2}{#3}%
+    \pgfmathsetmacro\ac@p{\ard@L/3}%
+    \fill[\ac@color, rounded corners=0.4mm] (\ard@m-0.885,-0.08) rectangle (\ard@m+0.885,0.71);
+    \foreach \hx/\hy in {-0.8/0.63, 0.8/0.63, -0.8/0, 0.8/0}{%
+      \fill[white] (\ard@m+\hx,\hy) circle (0.04);}
+    \fill[ardHeader] (-0.05,-0.05) rectangle (\ard@L+0.05,0.05);
+    \foreach \n [count=\i from 0] in {VCC,TRIG,ECHO,GND}{%
+      \pgfmathsetmacro\px{\i*\ac@p}\ac@pin{\px}{\n}\ac@pinsq{\px}{0}%
+      \node[ac text, font=\ac@tiny{2.4}, text=white] at (\px,0.1) {\n};}
+    \foreach \sx in {-0.5,0.5}{%
+      \fill[ardMetal!90!white, draw=ardMetal!50!black, line width=0.3pt] (\ard@m+\sx,0.4) circle (0.3);
+      \fill[black!75] (\ard@m+\sx,0.4) circle (0.235);
+      \foreach \rr in {0.06,0.12,0.18}{\draw[black!50, line width=0.3pt] (\ard@m+\sx,0.4) circle (\rr);}
+      \fill[ardMetal] (\ard@m+\sx,0.4) circle (0.03);}
+    \fill[ardMetal, rounded corners=0.3mm] (\ard@m-0.12,0.5) rectangle (\ard@m+0.12,0.58);
+    \node[ac text, font=\ac@tiny{3.2}, text=white] at (\ard@m,0.25) {HC-SR04};
+    \ac@center{\ard@m}{0.35}%
+    \ac@putlabel{\ard@m}{0.82}%
+  \ac@close}
+\definecolor{ardSonarBlue}{HTML}{1D5DA8}
+
+%% \pir{VCC}{GND}  HC-SR501 ; pattes : VCC, OUT, GND
+\NewDocumentCommand\pir{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, color=green!45!black, #1}%
+  \ac@open{#2}{#3}%
+    \fill[\ac@color, rounded corners=0.4mm] (\ard@m-0.63,0.07) rectangle (\ard@m+0.63,1.02);
+    \foreach \hx in {-0.53,0.53}{\fill[white] (\ard@m+\hx,0.55) circle (0.045);}
+    \fill[ardHeader] (-0.05,-0.05) rectangle (\ard@L+0.05,0.05);
+    \foreach \n [count=\i from 0] in {VCC,OUT,GND}{%
+      \pgfmathsetmacro\px{\i*\ard@m}\ac@pin{\px}{\n}\ac@pinsq{\px}{0}}
+    \shade[ball color=white] (\ard@m,0.55) circle (0.42);
+    \begin{scope}
+      \clip (\ard@m,0.55) circle (0.42);
+      \foreach \k in {-4,...,4}{%
+        \draw[black!18, line width=0.3pt] (\ard@m+0.1*\k,0.1) -- (\ard@m+0.1*\k,1.0)
+                                          (\ard@m-0.45,0.55+0.1*\k) -- (\ard@m+0.45,0.55+0.1*\k);}
+    \end{scope}
+    \draw[black!30, line width=0.4pt] (\ard@m,0.55) circle (0.42);
+    \ac@center{\ard@m}{0.55}%
+    \ac@putlabel{\ard@m}{1.12}%
+  \ac@close}
+
+%% \dht[type=DHT11|DHT22]{VCC}{GND} ; pattes : VCC, DATA, NC, GND
+\NewDocumentCommand\dht{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, type=DHT11, #1}%
+  \def\ac@tmp{DHT22}\ifx\ac@type\ac@tmp\def\ac@dcol{black!6}\def\ac@dslot{black!30}%
+    \else\def\ac@dcol{ardDHTBlue}\def\ac@dslot{ardDHTBlue!50!black}\fi
+  \ac@open{#2}{#3}%
+    \pgfmathsetmacro\ac@p{\ard@L/3}%
+    \foreach \n [count=\i from 0] in {VCC,DATA,NC,GND}{%
+      \pgfmathsetmacro\px{\i*\ac@p}\ac@pin{\px}{\n}\ac@pinsq{\px}{0}}
+    \fill[\ac@dcol, draw=black!40, line width=0.3pt, rounded corners=0.5mm]
+      (\ard@m-0.24,0.05) rectangle (\ard@m+0.24,0.66);
+    \foreach \gx in {-0.15,-0.05,0.05,0.15}{\foreach \gy in {0.3,0.37,...,0.6}{%
+      \fill[\ac@dslot] (\ard@m+\gx-0.035,\gy-0.022) rectangle ++(0.07,0.044);}}
+    \node[ac text, font=\ac@tiny{3.2}, text=black!70] at (\ard@m,0.15) {\ac@type};
+    \ac@center{\ard@m}{0.35}%
+    \ac@putlabel{\ard@m}{0.76}%
+  \ac@close}
+\definecolor{ardDHTBlue}{HTML}{3E86D6}
+
+%% \slideswitch[state=left|right]{p1}{p3} ; pattes : A, COM, B
+\NewDocumentCommand\slideswitch{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, state=left, #1}%
+  \ac@open{#2}{#3}%
+    \ac@pin{0}{A}\ac@pin{\ard@m}{COM}\ac@pin{\ard@L}{B}\ac@center{\ard@m}{\ac@lift}%
+    \fill[black!80, rounded corners=0.2mm] (\ard@m-0.17,\ac@lift-0.07) rectangle (\ard@m+0.17,\ac@lift+0.07);
+    \fill[black!55] (\ard@m-0.11,\ac@lift-0.03) rectangle (\ard@m+0.11,\ac@lift+0.03);
+    \def\ac@tmp{right}\ifx\ac@state\ac@tmp\def\ac@kx{0.055}\else\def\ac@kx{-0.055}\fi
+    \fill[black!15, draw=black!60, line width=0.3pt] (\ard@m+\ac@kx-0.04,\ac@lift-0.045) rectangle ++(0.08,0.09);
+    \ac@putlabel{\ard@m}{\ac@lift+0.15}%
+  \ac@close}
+
+%% ---------------- sorties et affichage ----------------------------
+
+%% \sevenseg[digit=, segments=, color=]{pin1}{pin5}
+%% Afficheur 1 chiffre 0,56" : pattes 1-5 en bas, 6-10 en haut (0,6" plus loin)
+\newcommand\ac@digitsegs[1]{\ifcase#1 abcdef\or bc\or abdeg\or abcdg\or bcfg\or
+  acdfg\or acdefg\or abc\or abcdefg\or abcdfg\fi}
+\newcommand\ac@seg[2]{%
+  \edef\ac@tmp{\noexpand\in@{#1}{\ac@segs}}\ac@tmp
+  \ifin@\def\ac@sc{\ac@color}\else\def\ac@sc{black!68}\fi
+  \draw[\ac@sc, line width=0.85mm, line cap=round] #2;}
+\NewDocumentCommand\sevenseg{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, color=red, #1}%
+  \ifx\ac@digit\@empty\else\edef\ac@segs{\ac@digitsegs{\ac@digit}}\fi
+  \ac@open{#2}{#3}%
+    \pgfmathsetmacro\ac@p{\ard@L/4}%
+    \foreach \i/\n in {1/E,2/D,3/COM,4/C,5/DP}{%
+      \pgfmathsetmacro\px{(\i-1)*\ac@p}\ac@pin{\px}{\n}\ac@pin{\px}{\i}}
+    \foreach \i/\n in {6/B,7/A,8/COM2,9/F,10/G}{%
+      \pgfmathsetmacro\px{(10-\i)*\ac@p}\ac@pin[0.6]{\px}{\n}\ac@pin[0.6]{\px}{\i}}
+    \fill[black!88, rounded corners=0.3mm] (\ard@m-0.25,-0.075) rectangle (\ard@m+0.25,0.675);
+    \begin{scope}[shift={(\ard@m,0.3)}, xslant=0.1]
+      \def\g{0.035}%
+      \ac@seg{a}{(-0.11+\g,0.22) -- (0.11-\g,0.22)}
+      \ac@seg{b}{(0.11,0.22-\g) -- (0.11,\g)}
+      \ac@seg{c}{(0.11,-\g) -- (0.11,-0.22+\g)}
+      \ac@seg{d}{(-0.11+\g,-0.22) -- (0.11-\g,-0.22)}
+      \ac@seg{e}{(-0.11,-\g) -- (-0.11,-0.22+\g)}
+      \ac@seg{f}{(-0.11,0.22-\g) -- (-0.11,\g)}
+      \ac@seg{g}{(-0.11+\g,0) -- (0.11-\g,0)}
+      \edef\ac@tmp{\noexpand\in@{p}{\ac@segs}}\ac@tmp
+      \ifin@\fill[\ac@color] (0.17,-0.22) circle (0.022);\else\fill[black!68] (0.17,-0.22) circle (0.022);\fi
+    \end{scope}
+    \ac@center{\ard@m}{0.3}%
+    \ac@putlabel{\ard@m}{0.78}%
+  \ac@close}
+
+%% \lcd[line1=, line2=, backlight=blue|green]{pin1}{pin16}
+\definecolor{ardLCDblue}{HTML}{1F3FCC}\definecolor{ardLCDbluecell}{HTML}{2F52E4}
+\definecolor{ardLCDgreen}{HTML}{8DB82A}\definecolor{ardLCDgreencell}{HTML}{9DC93B}
+\ExplSyntaxOn
+\cs_new_protected:Npn \ac@lcdline #1#2
+  {
+    \int_zero:N \l_tmpa_int
+    \str_map_inline:Nn #1
+      {
+        \node[ac~text, font=\fontsize{12}{12}\selectfont\ttfamily\bfseries, text=\ac@lcdtext, text~height=1.6ex, text~depth=0.4ex]
+          at (0.0925 + 0.155 * \int_use:N \l_tmpa_int, #2) {##1};
+        \int_incr:N \l_tmpa_int
+      }
+  }
+\ExplSyntaxOff
+\NewDocumentCommand\lcd{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, backlight=blue, line1={Hello world!}, line2={}, #1}%
+  \def\ac@tmp{green}\ifx\ac@bl\ac@tmp
+    \def\ac@scr{ardLCDgreen}\def\ac@cell{ardLCDgreencell}\def\ac@lcdtext{black!85}%
+  \else\def\ac@scr{ardLCDblue}\def\ac@cell{ardLCDbluecell}\def\ac@lcdtext{white}\fi
+  \ac@open{#2}{#3}%
+    \fill[green!40!black, rounded corners=0.5mm] (-0.32,0.1) rectangle (2.83,-1.32);
+    \foreach \hx/\hy in {-0.22/-0.02,2.73/-0.02,-0.22/-1.22,2.73/-1.22}{\fill[white] (\hx,\hy) circle (0.05);}
+    \fill[ardHeader] (-0.05,-0.05) rectangle (\ard@L+0.05,0.05);
+    \foreach \n [count=\i from 0] in {VSS,VDD,V0,RS,RW,E,D0,D1,D2,D3,D4,D5,D6,D7,A,K}{%
+      \pgfmathsetmacro\px{\i*\ard@L/15}\pgfmathtruncatemacro\k{\i+1}%
+      \ac@pin{\px}{\n}\ac@pin{\px}{\k}\ac@pinsq{\px}{0}}
+    \node[ac text, font=\ac@tiny{3}, text=white] at (0,-0.11) {1};
+    \node[ac text, font=\ac@tiny{3}, text=white] at (\ard@L,-0.11) {16};
+    \fill[black!85] (-0.145,-0.235) rectangle (2.655,-1.185);
+    \fill[\ac@scr] (-0.015,-0.395) rectangle (2.525,-1.025);
+    \foreach \ry in {-0.565,-0.855}{\foreach \c in {0,...,15}{%
+      \fill[\ac@cell] (0.0925+0.155*\c-0.066,\ry-0.115) rectangle ++(0.132,0.23);}}
+    \ifac@flip
+      \ac@lcdline\ac@lineA{-0.855}\ac@lcdline\ac@lineB{-0.565}%
+    \else
+      \ac@lcdline\ac@lineA{-0.565}\ac@lcdline\ac@lineB{-0.855}%
+    \fi
+    \ac@center{1.255}{-0.71}%
+    \ac@putlabel{1.255}{-1.42}%
+  \ac@close}
+
+%% \servo[angle=, lift=]{GND}{SIG} ; pattes : GND (marron), VCC (rouge), SIG (orange)
+\NewDocumentCommand\servo{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, lift=0.8, angle=30, color=ardServoBlue, #1}%
+  \ac@open{#2}{#3}%
+    \foreach \n/\wc [count=\i from 0] in {GND/brown!80!black, VCC/red!85!black, SIG/orange}{%
+      \pgfmathsetmacro\px{\i*\ard@m}\ac@pin{\px}{\n}%
+      \pgfmathsetmacro\tx{\ard@m-0.3+0.035*\i}%
+      \path[wire=\wc, wire width=0.35mm, rounded corners=0pt] (\px,0.1) to[out=90, in=-90] (\tx,\ac@lift);}
+    \fill[black!85] (-0.05,-0.05) rectangle (\ard@L+0.05,0.12);
+    \foreach \i in {0,1,2}{\fill[black!40] (\i*\ard@m-0.02,-0.02) rectangle ++(0.04,0.04);}
+    \begin{scope}[shift={(\ard@m,\ac@lift+0.24)}]
+      \fill[\ac@color!70!white, opacity=0.9, rounded corners=0.3mm] (-0.63,-0.24) rectangle (0.63,0.24);
+      \fill[\ac@color, rounded corners=0.3mm] (-0.45,-0.24) rectangle (0.45,0.24);
+      \foreach \hx in {-0.55,0.55}{\fill[white] (\hx,0) circle (0.035);}
+      \fill[\ac@color!70!black] (0.21,0) circle (0.15);
+      \node[ac text, font=\ac@tiny{4}, text=white] at (-0.22,0) {SG90};
+      \begin{scope}[shift={(0.21,0)}, rotate=\ac@angle]
+        \filldraw[fill=white, draw=black!35, line width=0.3pt]
+          (0,0.07) -- (0.5,0.035) arc[start angle=90, end angle=-90, radius=0.035]
+          -- (0,-0.07) arc[start angle=-90, end angle=-270, radius=0.07] -- cycle;
+        \foreach \hx in {0.18,0.28,0.38,0.48}{\fill[black!25] (\hx,0) circle (0.012);}
+        \fill[black!40] (0,0) circle (0.03);
+      \end{scope}
+    \end{scope}
+    \ac@center{\ard@m}{\ac@lift+0.24}%
+    \ac@putlabel{\ard@m}{\ac@lift+0.6}%
+  \ac@close}
+\definecolor{ardServoBlue}{HTML}{2A5DB0}
+
+%% \dcmotor[lift=]{p1}{p2}
+\NewDocumentCommand\dcmotor{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, lift=0.7, #1}%
+  \ac@open{#2}{#3}%
+    \ac@pin{0}{1}\ac@pin{\ard@L}{2}%
+    \path[wire=red!85!black, wire width=0.4mm, rounded corners=0pt] (0,0) to[out=90,in=-90] (\ard@m-0.18,\ac@lift+0.03);
+    \path[wire=black!80, wire width=0.4mm, rounded corners=0pt] (\ard@L,0) to[out=90,in=-90] (\ard@m+0.18,\ac@lift+0.03);
+    \foreach \i in {0,1}{\fill[black!75] (\i*\ard@L,0) circle (0.45mm);}
+    \begin{scope}[shift={(\ard@m,\ac@lift)}]
+      \shade[left color=ardMetal!60!black, right color=ardMetal!60!black, middle color=white,
+             rounded corners=0.8mm] (-0.39,0.1) rectangle (0.39,1.05);
+      \fill[black!80, rounded corners=0.4mm] (-0.33,0) rectangle (0.33,0.12);
+      \foreach \tx in {-0.18,0.18}{\fill[ardMetal!70!black] (\tx-0.03,0.0) rectangle ++(0.06,0.06);}
+      \fill[ardMetal!40!white, draw=ardMetal!50!black, line width=0.3pt] (-0.12,1.05) rectangle (0.12,1.1);
+      \fill[ardMetal!60!black] (-0.025,1.1) rectangle (0.025,1.3);
+    \end{scope}
+    \ac@center{\ard@m}{\ac@lift+0.55}%
+    \ac@putlabel{\ard@m}{\ac@lift+1.4}%
+  \ac@close}
+
+%% \relaymodule{VCC}{IN} ; pattes : VCC, GND, IN ; borniers : NC, COM, NO
+\NewDocumentCommand\relaymodule{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, color=ardRelayBoard, #1}%
+  \ac@open{#2}{#3}%
+    \fill[\ac@color, rounded corners=0.5mm] (\ard@m-0.51,-0.1) rectangle (\ard@m+0.51,2.0);
+    \foreach \hx/\hy in {-0.41/1.9,0.41/1.9,-0.41/0.0,0.41/0.0}{%
+      \ifdim\hy pt>0.5pt\fill[white] (\ard@m+\hx,\hy) circle (0.045);\fi}
+    \fill[ardHeader] (-0.05,-0.05) rectangle (\ard@L+0.05,0.05);
+    \foreach \n [count=\i from 0] in {VCC,GND,IN}{%
+      \pgfmathsetmacro\px{\i*\ard@m}\ac@pin{\px}{\n}\ac@pinsq{\px}{0}%
+      \node[ac text, font=\ac@tiny{2.4}, text=white] at (\px,0.1) {\n};}
+    \fill[ardRelayCube, rounded corners=0.3mm] (\ard@m-0.31,0.62) rectangle (\ard@m+0.31,1.37);
+    \node[ac text, font=\ac@tiny{2.6}, text=white, align=center] at (\ard@m,1.0)
+      {SRD-05VDC\\[0.5pt]-SL-C};
+    \fill[red] (\ard@m+0.35,0.32) circle (0.025);
+    \fill[black!85] (\ard@m-0.32,0.28) rectangle ++(0.12,0.12);
+    \fill[green!55!black, rounded corners=0.3mm] (\ard@m-0.37,1.5) rectangle (\ard@m+0.37,1.95);
+    \foreach \n/\tx in {NC/-0.24,COM/0,NO/0.24}{%
+      \fill[ardMetal] (\ard@m+\tx,1.72) circle (0.085);
+      \draw[black!55, line width=0.5pt] (\ard@m+\tx-0.06,1.72) -- (\ard@m+\tx+0.06,1.72);
+      \ac@pin[1.72]{\ard@m+\tx}{\n}%
+      \node[ac text, font=\ac@tiny{2.4}, text=white] at (\ard@m+\tx,1.42) {\n};}
+    \ac@center{\ard@m}{1.0}%
+    \ac@putlabel{\ard@m}{2.1}%
+  \ac@close}
+\definecolor{ardRelayBoard}{HTML}{1D3E8A}\definecolor{ardRelayCube}{HTML}{3A7BD8}
+
+%% \neopixel[count=8, spacing=0.4, colors={red,green,off,...}]{5V}{GND}
+%% pattes : 5V, DIN, GND
+\newcommand\ac@npwires{%
+  \foreach \n/\wc [count=\i from 0] in {5V/red!85!black, DIN/green!60!black, GND/black!80}{%
+    \pgfmathsetmacro\px{\i*\ard@m}\ac@pin{\px}{\n}%
+    \fill[black!75] (\px,0) circle (0.45mm);}}
+\newcommand\ac@npled[3]{% x, y, couleur ou off
+  \fill[white, draw=black!30, line width=0.3pt] (#1-0.1,#2-0.1) rectangle ++(0.2,0.2);
+  \edef\ac@tmp{#3}\def\ac@off{off}%
+  \ifx\ac@tmp\ac@off\fill[black!12] (#1,#2) circle (0.065);
+  \else\fill[#3, opacity=0.25] (#1,#2) circle (0.15);\shade[ball color=#3] (#1,#2) circle (0.065);\fi}
+\newcommand\ac@npcolor[1]{% couleur de la LED numero #1 (0..)
+  \def\ac@thecol{off}%
+  \ifx\ac@colors\@empty\else
+    \foreach \cc [count=\j from 0] in \ac@colors {\ifnum\j=#1\relax\xdef\ac@thecol{\cc}\fi}%
+  \fi}
+\NewDocumentCommand\neopixel{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, count=8, spacing=0.4, lift=0.6, #1}%
+  \ac@open{#2}{#3}%
+    \pgfmathsetmacro\ac@x{\ard@m-0.15}%
+    \pgfmathsetmacro\ac@w{(\ac@count-1)*\ac@spacing+0.5}%
+    \foreach \wc [count=\i from 0] in {red!85!black, green!60!black, black!80}{%
+      \path[wire=\wc, wire width=0.35mm, rounded corners=0pt]
+        (\i*\ard@m,0) to[out=90, in=180] (\ac@x+0.06,\ac@lift+0.32-0.1*\i);}
+    \fill[black!88, rounded corners=0.4mm] (\ac@x,\ac@lift) rectangle ++(\ac@w,0.4);
+    \pgfmathtruncatemacro\ac@n{\ac@count-1}%
+    \foreach \k in {0,...,\ac@n}{%
+      \ac@npcolor{\k}%
+      \ac@npled{\ac@x+0.25+\k*\ac@spacing}{\ac@lift+0.2}{\ac@thecol}}
+    \ac@npwires
+    \ac@center{\ac@x+0.5*\ac@w}{\ac@lift+0.2}%
+    \ac@putlabel{\ac@x+0.5*\ac@w}{\ac@lift+0.52}%
+  \ac@close}
+%% \neopixelring[count=12, colors=...]{5V}{GND}
+\NewDocumentCommand\neopixelring{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, count=12, lift=0.5, #1}%
+  \ac@open{#2}{#3}%
+    \pgfmathsetmacro\ac@R{0.25+0.03*\ac@count}%
+    \pgfmathsetmacro\ac@cy{\ac@lift+\ac@R+0.16}%
+    \foreach \wc [count=\i from 0] in {red!85!black, green!60!black, black!80}{%
+      \path[wire=\wc, wire width=0.35mm, rounded corners=0pt]
+        (\i*\ard@m,0) to[out=90, in=-90] (\ard@m-0.1+0.1*\i,\ac@lift+0.04);}
+    \fill[black!88, even odd rule] (\ard@m,\ac@cy) circle (\ac@R+0.16) (\ard@m,\ac@cy) circle (\ac@R-0.16);
+    \pgfmathtruncatemacro\ac@n{\ac@count-1}%
+    \foreach \k in {0,...,\ac@n}{%
+      \ac@npcolor{\k}%
+      \pgfmathsetmacro\ac@a{90-(\k+0.5)*360/\ac@count}%
+      \begin{scope}[shift={(\ard@m,\ac@cy)}, rotate=\ac@a]
+        \ac@npled{\ac@R}{0}{\ac@thecol}
+      \end{scope}}
+    \ac@npwires
+    \ac@center{\ard@m}{\ac@cy}%
+    \ac@putlabel{\ard@m}{\ac@cy+\ac@R+0.28}%
+  \ac@close}
+
+%% \trafficlight[lit={R,Y,G}, pins={G,Y,R,GND}]{pin1}{pin4}
+%% Module feu tricolore (PCB noir en T, 3 LED 10 mm)
+\pgfkeys{/arduino/comp, lit/.store in=\ac@lit}
+\newcommand\ac@tlled[3]{% y, couleur, lettre
+  \edef\ac@tmp{\noexpand\in@{,#3,}{,\ac@lit,}}\ac@tmp
+  \fill[white!85!black] (\ard@m+0.235,#1-0.035) rectangle ++(0.06,0.07);% resistance CMS
+  \fill[black!55] (\ard@m+0.245,#1-0.035) rectangle ++(0.04,0.07);
+  \ifin@
+    \fill[#2, opacity=0.25] (\ard@m,#1) circle (0.3);
+    \fill[#2!75!black] (\ard@m,#1) circle (0.2);
+    \shade[ball color=#2!70!white] (\ard@m,#1) circle (0.17);
+  \else
+    \fill[#2!55!black] (\ard@m,#1) circle (0.2);
+    \shade[ball color=#2!70!black] (\ard@m,#1) circle (0.17);
+  \fi}
+\NewDocumentCommand\trafficlight{O{}mm}{%
+  \ac@reset\pgfkeys{/arduino/comp, lit={}, pins={G,Y,R,GND}, #1}%
+  \ac@open{#2}{#3}%
+    \pgfmathsetmacro\ac@p{\ard@L/3}%
+    \fill[black!88, rounded corners=0.4mm]
+      (\ard@m-0.42,-0.1) -- (\ard@m+0.42,-0.1) -- (\ard@m+0.42,0.34) -- (\ard@m+0.11,0.34)
+      -- (\ard@m+0.11,0.62) -- (\ard@m+0.34,0.62) -- (\ard@m+0.34,2.12) -- (\ard@m-0.34,2.12)
+      -- (\ard@m-0.34,0.62) -- (\ard@m-0.11,0.62) -- (\ard@m-0.11,0.34) -- (\ard@m-0.42,0.34) -- cycle;
+    \foreach \hx in {-0.31,0.31}{\fill[white] (\ard@m+\hx,0.18) circle (0.06);}
+    \fill[ardHeader] (-0.05,-0.05) rectangle (\ard@L+0.05,0.05);
+    \foreach \n [count=\i from 0] in \ac@pinlist {%
+      \pgfmathsetmacro\px{\i*\ac@p}\ac@pin{\px}{\n}\ac@pinsq{\px}{0}%
+      \node[ac text, font=\ac@tiny{2.6}, text=white] at (\px,0.12) {\n};}
+    \ac@tlled{0.88}{green!80!black}{G}%
+    \ac@tlled{1.36}{yellow!95!orange}{Y}%
+    \ac@tlled{1.84}{red}{R}%
+    \ac@center{\ard@m}{1.36}%
+    \ac@putlabel{\ard@m}{2.24}%
+  \ac@close}
+
+\endinput
